@@ -1268,6 +1268,39 @@
     color: var(--text-secondary);
   }
 
+  /* ===== [修改開始] 首頁新手引導卡片 ===== */
+  .onb-welcome { margin-bottom: 20px; }
+  .onb-progress { margin-bottom: 20px; max-width: 480px; }
+  .onb-progress-text { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+  .onb-progress-text b { color: var(--text); font-weight: 600; }
+  .onb-progress-bar { height: 6px; background: var(--border); border-radius: 999px; overflow: hidden; }
+  .onb-progress-fill { height: 100%; width: 0; background: var(--primary); border-radius: 999px; transition: width .3s ease; }
+  .onb-progress.done .onb-progress-fill { background: var(--success); }
+  .onb-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+  @media (max-width: 1279px) { .onb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 767px)  { .onb-grid { grid-template-columns: minmax(0, 1fr); } }
+  .onb-card {
+    position: relative; display: flex; flex-direction: column; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px 16px; color: var(--text); text-decoration: none; cursor: pointer;
+    box-shadow: var(--shadow-sm); transition: box-shadow .15s ease, border-color .15s ease;
+  }
+  .onb-card:hover { box-shadow: var(--shadow-md); border-color: var(--border-strong); }
+  .onb-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: var(--shadow-md); }
+  .onb-icon { width: 40px; height: 40px; border-radius: var(--radius); background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; }
+  .onb-icon svg { width: 20px; height: 20px; }
+  .onb-title { font-size: 15px; font-weight: 600; margin: 0; }
+  .onb-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin: 0; }
+  .onb-go { margin-top: auto; align-self: flex-end; font-size: 13px; font-weight: 500; color: var(--primary); padding-top: 4px; }
+  .onb-badge { position: absolute; top: 14px; right: 14px; display: none; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--success); background: var(--success-soft); border-radius: 999px; padding: 2px 8px; }
+  .onb-badge svg { width: 12px; height: 12px; }
+  /* 已查看:淡化但仍清楚可讀;標籤維持原色,不只靠顏色區分 */
+  .onb-card.viewed { background: var(--bg); box-shadow: none; }
+  .onb-card.viewed .onb-icon, .onb-card.viewed .onb-title, .onb-card.viewed .onb-desc, .onb-card.viewed .onb-go { opacity: .72; }
+  .onb-card.viewed .onb-badge { display: inline-flex; }
+  .onb-card.viewed:hover { box-shadow: var(--shadow-md); }
+  /* ===== [修改結束] ===== */
+
   /* ===== Dashboard ===== */
   .dash-grid {
     display: grid;
@@ -3762,7 +3795,7 @@
     <div class="nav-section-title">主選單</div>
     <div class="nav-item active" data-page="1.0" onclick="goPage('1.0')">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-      首頁監控版
+      首頁
     </div>
     <div class="nav-group open" id="group-admin">
       <div class="nav-item parent" onclick="toggleGroup('group-admin')">
@@ -5393,260 +5426,20 @@
       </div>
     </section>
 
-    <!-- ============= 1.0 首頁監控版 ============= -->
+    <!-- ============= 1.0 首頁(新手引導)============= -->
+    <!-- ===== [修改開始] 首頁新手引導卡片(WorksHub_首頁新手引導_SPEC 2026-10-02)===== -->
     <section id="page-1.0" class="page-wrap">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">首頁監控版</h1>
-          <p class="page-desc">總覽組織關鍵指標、應用使用狀況與系統異常通知。</p>
-        </div>
-        <div class="btn-group">
-          <select class="input"><option>近 7 天</option><option>近 30 天</option><option>本季</option></select>
-          <button class="btn">下載報表</button>
-        </div>
+      <div class="onb-welcome">
+        <h1 class="page-title">歡迎使用 WorksHub+</h1>
+        <p class="page-desc" id="onb-subtitle">以下是建議的設定項目，點擊卡片即可前往對應功能。</p>
       </div>
-
-      <div class="dash-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">活躍成員</div>
-          <div class="kpi-value">112 <span style="font-size:14px;color:var(--text-muted);">/ 128</span></div>
-          <div class="kpi-trend up">▲ 4.2% 較上週</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Bot 推播數</div>
-          <div class="kpi-value">3,482</div>
-          <div class="kpi-trend up">▲ 12% 較上週</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">行事曆事件</div>
-          <div class="kpi-value">96</div>
-          <div class="kpi-trend down">▼ 3% 較上週</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">郵件同步成功率</div>
-          <div class="kpi-value">99.2%</div>
-          <div class="kpi-trend up">▲ 0.4%</div>
-        </div>
+      <div class="onb-progress" id="onb-progress">
+        <div class="onb-progress-text" id="onb-progress-text"></div>
+        <div class="onb-progress-bar"><div class="onb-progress-fill" id="onb-progress-fill"></div></div>
       </div>
-
-      <div class="dash-2col" style="margin-bottom: 16px;">
-        <div class="card">
-          <div class="card-head">
-            <div class="title">每日活躍 (DAU)</div>
-            <select class="input" style="font-size:12px; padding:4px 10px;"><option>近 7 天</option></select>
-          </div>
-          <div class="card-body">
-            <div class="bars">
-              <div class="bar" style="height: 60%;"></div>
-              <div class="bar" style="height: 75%;"></div>
-              <div class="bar" style="height: 68%;"></div>
-              <div class="bar" style="height: 82%;"></div>
-              <div class="bar" style="height: 90%;"></div>
-              <div class="bar" style="height: 55%;"></div>
-              <div class="bar" style="height: 78%;"></div>
-            </div>
-            <div class="bar-labels">
-              <span>4/29</span><span>4/30</span><span>5/1</span><span>5/2</span><span>5/3</span><span>5/4</span><span>今日</span>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-head"><div class="title">系統通知</div></div>
-          <div class="card-body">
-            <div class="timeline">
-              <div class="timeline-item warn">
-                <div class="ti-meta">10 分鐘前</div>
-                <div class="ti-title">Bot「客服助手」連線異常</div>
-              </div>
-              <div class="timeline-item success">
-                <div class="ti-meta">1 小時前</div>
-                <div class="ti-title">Gmail 同步排程成功完成</div>
-              </div>
-              <div class="timeline-item">
-                <div class="ti-meta">3 小時前</div>
-                <div class="ti-title">新增 2 名成員（人資匯入）</div>
-              </div>
-              <div class="timeline-item danger">
-                <div class="ti-meta">昨天</div>
-                <div class="ti-title">外部授權撤銷失敗：黃詩涵</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-
-      <!-- 系統通知區域：區分 LineWorks 外部與內部更版 -->
-      <div class="dash-2col" style="margin-bottom: 16px;">
-        <div class="card">
-          <div class="card-head">
-            <div class="title">📢 系統通知</div>
-            <select class="input" style="font-size:12px; padding:4px 10px;"><option>所有通知</option><option>LineWorks 外部</option><option>內部更版</option></select>
-          </div>
-          <div class="card-body">
-            <div class="timeline">
-              <div class="timeline-item info" style="border-left: 3px solid #3b82f6;">
-                <div class="ti-meta">LineWorks 外部</div>
-                <div class="ti-title">✓ LineWorks 服務更新：新增訊息加密功能</div>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">2026-05-12 14:00</div>
-              </div>
-              <div class="timeline-item success" style="border-left: 3px solid #10b981;">
-                <div class="ti-meta">內部更版</div>
-                <div class="ti-title">✓ 系統升級完成：後台管理介面優化</div>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">2026-05-12 10:30</div>
-              </div>
-              <div class="timeline-item warn" style="border-left: 3px solid #f59e0b;">
-                <div class="ti-meta">LineWorks 外部</div>
-                <div class="ti-title">⚠ LineWorks 計畫維護：2026-05-15 02:00-04:00</div>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">2026-05-10 09:00</div>
-              </div>
-              <div class="timeline-item success" style="border-left: 3px solid #10b981;">
-                <div class="ti-meta">內部更版</div>
-                <div class="ti-title">✓ 新增功能：成員批量匯入工具</div>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">2026-05-08 16:45</div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-head">
-            <div class="title">📋 任務進度面板</div>
-            <button class="btn sm" style="margin-left: auto;">檢視全部</button>
-          </div>
-          <div class="card-body" style="padding-top:8px;">
-            <div style="margin-bottom: 12px;">
-              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                <span style="font-weight: 600; font-size: 13px;">Gmail 郵件同步</span>
-                <span style="color: var(--text-secondary); font-size: 12px;">85%</span>
-              </div>
-              <div style="background: var(--bg); border-radius: 999px; height: 6px; overflow: hidden;">
-                <div style="background: #10b981; height: 100%; width: 85%; border-radius: 999px;"></div>
-              </div>
-            </div>
-            <div style="margin-bottom: 12px;">
-              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                <span style="font-weight: 600; font-size: 13px;">成員資料上傳</span>
-                <span style="color: var(--text-secondary); font-size: 12px;">100%</span>
-              </div>
-              <div style="background: var(--bg); border-radius: 999px; height: 6px; overflow: hidden;">
-                <div style="background: #10b981; height: 100%; width: 100%; border-radius: 999px;"></div>
-              </div>
-            </div>
-            <div style="margin-bottom: 12px;">
-              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                <span style="font-weight: 600; font-size: 13px;">Bot 推播排程</span>
-                <span style="color: var(--text-secondary); font-size: 12px;">60%</span>
-              </div>
-              <div style="background: var(--bg); border-radius: 999px; height: 6px; overflow: hidden;">
-                <div style="background: #f59e0b; height: 100%; width: 60%; border-radius: 999px;"></div>
-              </div>
-            </div>
-            <div>
-              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                <span style="font-weight: 600; font-size: 13px;">行事曆事件建立</span>
-                <span style="color: var(--text-secondary); font-size: 12px;">40%</span>
-              </div>
-              <div style="background: var(--bg); border-radius: 999px; height: 6px; overflow: hidden;">
-                <div style="background: #3b82f6; height: 100%; width: 40%; border-radius: 999px;"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 快捷入口：可編輯的功能快速選單 -->
-      <div class="card" style="margin-bottom: 16px;">
-        <div class="card-head">
-          <div class="title">⚡ 快捷入口</div>
-          <button class="btn sm" style="margin-left: auto;" onclick="alert('編輯快捷入口功能')">編輯</button>
-        </div>
-        <div class="card-body">
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px;">
-            <div style="padding: 16px; background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border); text-align: center; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='var(--primary-soft)'" onmouseout="this.style.background='var(--bg)'">
-              <div style="font-size: 24px; margin-bottom: 8px;">👥</div>
-              <div style="font-weight: 600; font-size: 13px;">新增成員</div>
-            </div>
-            <div style="padding: 16px; background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border); text-align: center; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='var(--primary-soft)'" onmouseout="this.style.background='var(--bg)'">
-              <div style="font-size: 24px; margin-bottom: 8px;">🤖</div>
-              <div style="font-weight: 600; font-size: 13px;">建立 Bot</div>
-            </div>
-            <div style="padding: 16px; background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border); text-align: center; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='var(--primary-soft)'" onmouseout="this.style.background='var(--bg)'">
-              <div style="font-size: 24px; margin-bottom: 8px;">📅</div>
-              <div style="font-weight: 600; font-size: 13px;">建立事件</div>
-            </div>
-            <div style="padding: 16px; background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border); text-align: center; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='var(--primary-soft)'" onmouseout="this.style.background='var(--bg)'">
-              <div style="font-size: 24px; margin-bottom: 8px;">📝</div>
-              <div style="font-weight: 600; font-size: 13px;">發佈公告</div>
-            </div>
-            <div style="padding: 16px; background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border); text-align: center; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='var(--primary-soft)'" onmouseout="this.style.background='var(--bg)'">
-              <div style="font-size: 24px; margin-bottom: 8px;">📧</div>
-              <div style="font-weight: 600; font-size: 13px;">同步郵件</div>
-            </div>
-            <div style="padding: 16px; background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border); text-align: center; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='var(--primary-soft)'" onmouseout="this.style.background='var(--bg)'">
-              <div style="font-size: 24px; margin-bottom: 8px;">⚙️</div>
-              <div style="font-weight: 600; font-size: 13px;">系統設定</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="dash-3col">
-        <div class="card">
-          <div class="card-head"><div class="title">熱門 Bot</div></div>
-          <div class="card-body" style="padding-top:8px;">
-            <div class="row-flex" style="padding:8px 0;border-bottom:1px solid var(--border);">
-              <div class="bot-icon line" style="width:32px;height:32px;font-size:12px;">客</div>
-              <div style="flex:1;"><div class="user-name">客服助手</div><div class="text-sec" style="font-size:11px;">LINE</div></div>
-              <div style="font-weight:700;">1,248</div>
-            </div>
-            <div class="row-flex" style="padding:8px 0;border-bottom:1px solid var(--border);">
-              <div class="bot-icon slack" style="width:32px;height:32px;font-size:12px;">內</div>
-              <div style="flex:1;"><div class="user-name">內部公告 Bot</div><div class="text-sec" style="font-size:11px;">Slack</div></div>
-              <div style="font-weight:700;">892</div>
-            </div>
-            <div class="row-flex" style="padding:8px 0;">
-              <div class="bot-icon tg" style="width:32px;height:32px;font-size:12px;">值</div>
-              <div style="flex:1;"><div class="user-name">值班通知</div><div class="text-sec" style="font-size:11px;">Telegram</div></div>
-              <div style="font-weight:700;">560</div>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-head"><div class="title">近期事件</div></div>
-          <div class="card-body" style="padding-top:8px;">
-            <div style="padding:8px 0;border-bottom:1px solid var(--border);">
-              <div class="user-name">產品週會</div>
-              <div class="text-sec" style="font-size:11px;">5/6 (週三) 10:00 · 會議室 A</div>
-            </div>
-            <div style="padding:8px 0;border-bottom:1px solid var(--border);">
-              <div class="user-name">UI Review</div>
-              <div class="text-sec" style="font-size:11px;">5/7 (週四) 14:00 · 會議室 B</div>
-            </div>
-            <div style="padding:8px 0;">
-              <div class="user-name">月度全員會議</div>
-              <div class="text-sec" style="font-size:11px;">5/12 (週二) 09:30 · 大會議室</div>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-head"><div class="title">待處理任務</div></div>
-          <div class="card-body" style="padding-top:8px;">
-            <div class="row-flex" style="padding:8px 0;border-bottom:1px solid var(--border);">
-              <span class="badge warning dot">2</span>
-              <div style="flex:1;">離職程序進行中</div>
-            </div>
-            <div class="row-flex" style="padding:8px 0;border-bottom:1px solid var(--border);">
-              <span class="badge info dot">5</span>
-              <div style="flex:1;">資源預約待審核</div>
-            </div>
-            <div class="row-flex" style="padding:8px 0;">
-              <span class="badge danger dot">1</span>
-              <div style="flex:1;">Bot Webhook 連線失敗</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="onb-grid" id="onb-grid"></div>
     </section>
+    <!-- ===== [修改結束] ===== -->
 
     <!-- ============= 2.1 使用者管理 ============= -->
     <section id="page-2.1" class="page-wrap hidden">
@@ -16864,7 +16657,7 @@
 <script>
   // ===== Page Routing =====
   const PAGE_MAP = {
-    '1.0': { section: '主選單', name: '首頁監控版', group: null },
+    '1.0': { section: '主選單', name: '首頁', group: null },
     '2.1': { section: '後台管理', name: '使用者管理', group: 'group-admin' },
     '2.2': { section: '後台管理', name: '角色設定', group: 'group-admin' },
     '2.3': { section: '後台管理', name: '使用者歷程', group: 'group-admin' },
@@ -16918,6 +16711,7 @@
       if (typeof initMemberOrgTree === 'function') initMemberOrgTree();
     }
     /* ===== [修改開始] 佈告欄管理重構:進頁渲染掛勾 ===== */
+    if (id === '1.0' && typeof onbRender === 'function') onbRender(); /* 首頁新手引導:返回首頁時重繪 */
     if (id === '7.1' && typeof bmRenderOverview === 'function') bmRenderOverview();
     if (id === '7.2' && typeof bmRenderBoardTab === 'function') bmRenderBoardTab();
     if (id === '7.3' && typeof bmRenderSettingsTab === 'function') bmRenderSettingsTab();
@@ -16950,6 +16744,117 @@
   function toggleGroup(id) {
     document.getElementById(id).classList.toggle('open');
   }
+
+  // ===== [修改開始] 首頁新手引導卡片(WorksHub_首頁新手引導_SPEC 2026-10-02)=====
+  // 卡片設定檔:新增 / 移除 / 調整順序只改這裡。id 上線後不可更改(localStorage 依據)。
+  // permission / route 為 prototype 暫代值,實作時換成與側邊選單相同的權限碼與路由。
+  const ONB_ICONS = {
+    role:       '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    user:       '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>',
+    department: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-2a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2"/>',
+    position:   '<circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/>',
+    employment: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
+    member:     '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    bot:        '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/>'
+  };
+  const ONB_CARDS = [
+    { id: 'role',       title: '設定後台角色',   desc: '依職責設定各角色可使用的後台功能。',             permission: 'perm.admin.role',       route: '2.2' },
+    { id: 'user',       title: '建立後台使用者', desc: '為需要使用後台的同事開通登入權限並指派角色。',   permission: 'perm.admin.user',       route: '2.1' },
+    { id: 'department', title: '建立部門架構',   desc: '依公司組織建立部門，作為成員歸屬的基礎。',       permission: 'perm.org.department',   route: '3.1' },
+    { id: 'position',   title: '設定職位與職等', desc: '建立公司的職位名稱與職等層級。',                 permission: 'perm.org.position',     route: '3.2' },
+    { id: 'employment', title: '設定雇用類別',   desc: '定義正職、約聘、實習等雇用類別。',               permission: 'perm.org.employment',   route: '3.3' },
+    { id: 'member',     title: '新增成員',       desc: '將公司的 LINE WORKS 成員加入系統並完善資料。',   permission: 'perm.member.list',      route: '4.1' },
+    { id: 'bot',        title: '管理 Bot',       desc: '查看並設定企業的 LINE WORKS Bot。',              permission: 'perm.bot.list',         route: '5.1' }
+  ];
+  // prototype 模擬登入資訊(總管理員,擁有全部權限)。實作時取自登入後的使用者資料,不另呼叫 API。
+  const ONB_SESSION = {
+    orgCode: 'demo-org',
+    userId: 'admin-001',
+    permissions: ONB_CARDS.map(c => c.permission)
+  };
+  // 實作時改為共用側邊選單現有的權限判斷函式;陣列 = 符合任一即可,未設定 = 所有人可見
+  function onbHasPermission(perm) {
+    if (perm == null) return true;
+    const list = Array.isArray(perm) ? perm : [perm];
+    return list.some(p => ONB_SESSION.permissions.indexOf(p) !== -1);
+  }
+  function onbStorageKey() { return 'onboarding:' + ONB_SESSION.orgCode + ':' + ONB_SESSION.userId; }
+  // 讀取失敗或格式不正確 → 一律視為全部未查看,不顯示錯誤
+  function onbReadViewed() {
+    try {
+      const raw = localStorage.getItem(onbStorageKey());
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr.filter(x => typeof x === 'string');
+    } catch (e) { return []; }
+  }
+  // 寫入失敗 → 靜默略過,照常跳轉
+  function onbMarkViewed(id) {
+    const viewed = onbReadViewed();
+    if (viewed.indexOf(id) !== -1) return;
+    viewed.push(id);
+    try { localStorage.setItem(onbStorageKey(), JSON.stringify(viewed)); } catch (e) {}
+  }
+  function onbRender() {
+    const grid = document.getElementById('onb-grid');
+    if (!grid) return;
+    const progress = document.getElementById('onb-progress');
+    const subtitle = document.getElementById('onb-subtitle');
+    const visible = ONB_CARDS.filter(c => onbHasPermission(c.permission)); // 維持設定檔原順序
+    if (visible.length === 0) {
+      subtitle.textContent = '目前沒有需要你設定的項目。如需使用其他功能，請聯絡系統管理員。';
+      progress.style.display = 'none';
+      grid.style.display = 'none';
+      grid.innerHTML = '';
+      return;
+    }
+    subtitle.textContent = '以下是建議的設定項目，點擊卡片即可前往對應功能。';
+    progress.style.display = '';
+    grid.style.display = '';
+    const viewed = onbReadViewed();
+    const x = visible.filter(c => viewed.indexOf(c.id) !== -1).length; // 不存在或無權限的 id 不計入
+    const y = visible.length;
+    const done = x === y;
+    progress.classList.toggle('done', done);
+    document.getElementById('onb-progress-text').innerHTML = done
+      ? '基本設定指引都已查看完畢，之後可隨時點擊卡片回到對應功能。'
+      : '已查看 <b>' + x + ' / ' + y + '</b> 項';
+    document.getElementById('onb-progress-fill').style.width = (x / y * 100) + '%';
+    grid.innerHTML = visible.map(c => {
+      const isViewed = viewed.indexOf(c.id) !== -1;
+      return '<a class="onb-card' + (isViewed ? ' viewed' : '') + '" href="#page=' + c.route + '" data-onb-id="' + c.id + '" data-route="' + c.route + '">'
+        + '<span class="onb-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>已查看</span>'
+        + '<div class="onb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ONB_ICONS[c.id] || '') + '</svg></div>'
+        + '<h3 class="onb-title">' + c.title + '</h3>'
+        + '<p class="onb-desc">' + c.desc + '</p>'
+        + '<span class="onb-go">前往設定 →</span>'
+        + '</a>';
+    }).join('');
+  }
+  // 點擊整張卡片:先記錄已查看,再同分頁跳轉。Ctrl/Cmd/Shift 點擊或滑鼠中鍵 → 記錄並立即更新,由瀏覽器開新分頁。
+  document.addEventListener('click', function (e) {
+    const card = e.target.closest && e.target.closest('.onb-card');
+    if (!card) return;
+    onbMarkViewed(card.dataset.onbId);
+    if (e.metaKey || e.ctrlKey || e.shiftKey) { onbRender(); return; }
+    e.preventDefault();
+    goPage(card.dataset.route);
+  });
+  document.addEventListener('auxclick', function (e) {
+    const card = e.target.closest && e.target.closest('.onb-card');
+    if (!card || e.button !== 1) return;
+    onbMarkViewed(card.dataset.onbId);
+    onbRender();
+  });
+  document.addEventListener('DOMContentLoaded', function () {
+    onbRender();
+    // 以新分頁開啟卡片時(#page=xx),直接進入對應分頁
+    const m = location.hash.match(/^#page=(.+)$/);
+    if (m && PAGE_MAP[decodeURIComponent(m[1])]) goPage(decodeURIComponent(m[1]));
+    else goPage('1.0'); // 載入時麵包屑與選單反白對齊首頁
+  });
+  // ===== [修改結束] =====
 
   // ===== [修改開始] 新增成員下拉選單 JS =====
   function toggleAddMemberMenu(e) {
