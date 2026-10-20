@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>對話互動分析 Prototype V2</title>
+<!--
+  WorksHub+ 對話互動分析(模組 A)獨立原型 V2
+  - 依《對話互動分析_需求規格 V2.0》(Geer,2026-10-16)。
+  - 從後台 mockup(index.html 10.x)抽出,討論定案前不併入後台。
+  - 共用樣式擷取自 index.html(Coolbe DS tokens);未決規則見 spec/互動分析_PRD-V2_待釐清清單.md。
+-->
+<style>
+  :root {
+    /* ===== [修改開始] 全站套用 Coolbe DS tokens(lws-saas-tokens.css 2026-07-01)===== */
+    --bg: #F6F7F9;                        /* color/app/shellBg */
+    --surface: #FFFFFF;                   /* color/app/surface */
+    --border: #E5E7EB;                    /* color/app/border */
+    --border-strong: #E0E0E6;             /* color/ui/borderDefault(input/select) */
+    --text: #111827;                      /* color/app/textPrimary */
+    --text-secondary: #4B5563;            /* color/app/textSecondary */
+    --text-muted: #9CA3AF;                /* color/app/textMuted */
+    --primary: #007BFF;                   /* color/app/accent */
+    --primary-hover: #0056B8;
+    --primary-soft: #E8F2FF;
+    --success: #18A058;                   /* color/state/success */
+    --success-soft: rgba(24,160,88,0.10);
+    --warning: #F59E0B;
+    --warning-soft: #FFFBEB;
+    --danger: #DC2626;                    /* color/state/danger */
+    --danger-soft: rgba(220,38,38,0.08);
+    --info: #2080F0;                      /* color/state/info */
+    --info-soft: rgba(32,128,240,0.10);
+    --hover: #F3F4F6;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+    --shadow-lg: 0px 1px 2px -2px rgba(0,0,0,0.08), 0px 3px 6px 0px rgba(0,0,0,0.06), 0px 5px 12px 4px rgba(0,0,0,0.04); /* shadow/modal */
+    --radius-sm: 3px;                     /* radius/sm(button・input) */
+    --radius: 8px;                        /* radius/xl(panel) */
+    --radius-lg: 12px;                    /* radius/card */
+    /* ===== [修改結束] ===== */
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, system-ui, "Segoe UI", "Noto Sans TC", sans-serif; /* font/family/sans(DS token) */
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  input, select, textarea { font-family: inherit; font-size: 14px; }
+
+  /* ===== Layout ===== */
+  .app {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    min-height: 100vh;
+  }
+
+  /* ===== Sidebar ===== */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 16px 12px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .brand-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--primary); /* DS accent */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .brand-name { font-weight: 600; font-size: 15px; }
+  .brand-sub { font-size: 11px; color: var(--text-muted); }
+
+  .nav-section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 12px 12px 6px;
+  }
+  .nav-group { margin-bottom: 4px; }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-item:hover { background: var(--hover); color: var(--text); }
+  .nav-item.parent { font-weight: 600; color: var(--text); }
+  .nav-item .ico { width: 16px; height: 16px; opacity: 0.8; }
+  .nav-item .chev { margin-left: auto; transition: transform 0.2s; opacity: 0.5; }
+  .nav-group.open .nav-item.parent .chev { transform: rotate(90deg); }
+  .nav-children { display: none; padding: 4px 0 4px 28px; }
+  .nav-group.open .nav-children { display: block; }
+  .nav-children .nav-item {
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .nav-children .nav-item.active {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  /* ===== Top bar ===== */
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .breadcrumb .sep { opacity: 0.4; }
+  .breadcrumb .current { color: var(--text); font-weight: 600; }
+
+  .topbar-search {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px 12px;
+    width: 280px;
+    gap: 8px;
+  }
+  .topbar-search input {
+    border: none; background: transparent; outline: none; flex: 1;
+    color: var(--text);
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .icon-btn {
+    width: 34px; height: 34px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+  }
+  .icon-btn:hover { background: var(--hover); color: var(--text); }
+  .avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f97316, #ec4899);
+    color: white;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  /* ===== Page ===== */
+  .page-wrap {
+    padding: 28px;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .page-title { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+  .page-desc { color: var(--text-secondary); margin: 0; font-size: 13px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* ===== Buttons ===== */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;               /* component/button/medium-height(DS) */
+    padding: 0 14px;            /* component/button/medium-padding-x */
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 500;
+    font-size: 14px;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: var(--hover); }
+  .btn.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .btn.primary:hover { background: var(--primary-hover); }
+  .btn.danger {
+    color: var(--danger);
+    border-color: var(--border);
+  }
+  .btn.danger:hover { background: var(--danger-soft); }
+  .btn.ghost {
+    border-color: transparent;
+    color: var(--text-secondary);
+  }
+  .btn.ghost:hover { background: var(--hover); color: var(--text); }
+  .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; } /* component/button/small(DS) */
+  .btn-group { display: inline-flex; gap: 8px; }
+
+  /* ===== Tabs ===== */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .tab {
+    padding: 10px 16px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-secondary);
+    font-weight: 500;
+    font-size: 14px;
+    margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+  /* ===== Toolbar ===== */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .input {
+    height: 34px;               /* component/input/height(DS) */
+    padding: 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: border 0.15s, box-shadow 0.15s;
+  }
+  .input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .search-input {
+    padding: 7px 12px 7px 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 10px center;
+    width: 280px;
+  }
+
+  /* ===== Tables ===== */
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .data-table th, .data-table td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .data-table thead th {
+    background: #FAFAFC;        /* color/ui/tableHeader(DS) */
+    color: #1F2225;             /* color/ui/textStrong */
+    font-weight: 500;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .data-table tbody tr:hover { background: #fafbfc; }
+  .data-table tbody tr:last-child td { border-bottom: none; }
+  .data-table .row-checkbox { width: 28px; }
+
+  /* ===== Log note cell ===== */
+  .log-note-cell { min-width:120px; }
+  .log-note-display { display:flex; align-items:center; gap:5px; cursor:pointer; }
+  .log-note-display:hover svg { stroke: var(--primary); }
+
+  /* ===== Badges ===== */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.6;
+  }
+  .badge.dot::before {
+    content: "";
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+  .badge.success { color: var(--success); background: var(--success-soft); border: 1px solid rgba(24,160,88,0.30); }   /* Status tag / success(DS) */
+  .badge.warning { color: #b45309; background: var(--warning-soft); border: 1px solid rgba(180,83,9,0.25); }
+  .badge.danger { color: var(--danger); background: var(--danger-soft); border: 1px solid rgba(220,38,38,0.23); }      /* Status tag / danger(DS) */
+  .badge.info { color: var(--info); background: var(--info-soft); border: 1px solid rgba(32,128,240,0.30); }           /* Status tag / info(DS) */
+  .badge.neutral { color: #4b5563; background: #f3f4f6; }
+  .badge.purple { color: #6b21a8; background: #faf5ff; }
+
+  /* ===== Avatars ===== */
+  .user-cell { display: flex; align-items: center; gap: 10px; }
+  .user-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .user-avatar.c1 { background: linear-gradient(135deg, #007BFF, #7c3aed); }
+  .user-avatar.c2 { background: linear-gradient(135deg, #f97316, #ec4899); }
+  .user-avatar.c3 { background: linear-gradient(135deg, #10b981, #14b8a6); }
+  .user-avatar.c4 { background: linear-gradient(135deg, #3b82f6, #06b6d4); }
+  .user-avatar.c5 { background: linear-gradient(135deg, #ef4444, #f59e0b); }
+  .user-avatar.c6 { background: linear-gradient(135deg, #8b5cf6, #ec4899); }
+  .user-name { font-weight: 600; color: var(--text); }
+  .user-mail { font-size: 12px; color: var(--text-secondary); }
+
+  /* ===== Pagination ===== */
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  .page-nums { display: flex; gap: 4px; }
+  .page-num {
+    min-width: 32px; height: 32px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 0 8px;
+  }
+  .page-num:hover { background: var(--hover); color: var(--text); }
+  .page-num.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    font-weight: 600;
+  }
+
+  /* ===== Drawer ===== */
+  .drawer-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.5);
+    display: none;
+    z-index: 50;
+    backdrop-filter: blur(2px);
+  }
+  .drawer-overlay.open { display: block; }
+  .drawer {
+    position: fixed;
+    top: 0; right: 0;
+    bottom: 0;
+    width: 33vw;
+    min-width: 400px;
+    max-width: 560px;
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.25s ease;
+    z-index: 51;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer.drawer-lg { width: 52vw; min-width: 560px; max-width: 780px; }
+  .drawer-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .drawer-title { font-size: 18px; font-weight: 700; margin: 0; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 20px; }
+  .drawer-foot {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    box-shadow: 0 -2px 8px rgba(0,0,0,0.04);
+  }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    backdrop-filter: blur(2px);
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    width: 520px;
+    max-width: 92vw;
+    max-height: 90vh;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-head {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .modal-body { padding: 20px 24px; overflow-y: auto; }
+  .modal-foot {
+    padding: 14px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+
+  /* ===== Form ===== */
+  .form-row { margin-bottom: 16px; }
+  .form-row label {
+    display: block;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .form-row .help { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .form-row .req { color: var(--danger); margin-left: 2px; }
+  .input.full { width: 100%; }
+
+  .stat-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .stat-value { font-size: 22px; font-weight: 700; }
+
+  /* ===== Toggle / Switch ===== */
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 36px;
+    height: 20px;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: #d1d5db;
+    border-radius: 20px;
+    transition: 0.2s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    height: 14px; width: 14px;
+    left: 3px; bottom: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .switch input:checked + .slider { background: var(--primary); }
+  .switch input:checked + .slider::before { transform: translateX(16px); }
+
+  /* ===== Disabled / Locked Switch ===== */
+  .switch.locked .slider { cursor: not-allowed; background: #d1d5db; opacity: 0.55; }
+  .switch.locked input { pointer-events: none; }
+
+
+  .input.error { border-color: var(--danger) !important; }
+  .input.error:focus { box-shadow: 0 0 0 3px var(--danger-soft) !important; }
+
+  /* Empty / no results */
+  .empty {
+    text-align: center;
+    padding: 56px 24px;
+    color: var(--text-secondary);
+  }
+
+  /* Helpers */
+  .row-flex { display: flex; align-items: center; gap: 10px; }
+  .gap-12 { gap: 12px; }
+  .mt-16 { margin-top: 16px; }
+  .mb-12 { margin-bottom: 12px; }
+  .text-muted { color: var(--text-muted); }
+  .text-sec { color: var(--text-secondary); }
+  .right { margin-left: auto; }
+
+  .hidden { display: none !important; }
+
+  /* Field type chip */
+  .type-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  /* Filter chip */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text);
+  }
+  .chip .x {
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1;
+  }
+  .chip .x:hover { color: var(--text); }
+
+  .card-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-head .title { font-weight: 600; font-size: 14px; }
+  .card-body { padding: 16px 20px; }
+
+  /* 獨立原型外框 */
+  .proto-tag { margin: 8px 12px 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--warning-soft); color: #92400e; font-size: 11px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">W</div>
+      <div><div class="brand-name">WorksHub+</div><div class="brand-sub">對話互動分析 · 獨立原型 V2</div></div>
+    </div>
+    <div class="nav-section-title">應用</div>
+    <div class="nav-group open" id="group-ca">
+      <div class="nav-item parent" onclick="toggleGroup('group-ca')">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="13" x2="8" y2="10"/><line x1="12" y1="13" x2="12" y2="7"/><line x1="16" y1="13" x2="16" y2="9"/></svg>
+        對話互動分析
+        <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+      <div class="nav-children">
+        <div class="nav-item" data-page="10.1" onclick="goPage('10.1')">總覽</div>
+        <div class="nav-item" data-page="10.2" onclick="goPage('10.2')">對話洞察</div>
+        <div class="nav-item" data-page="10.3" onclick="goPage('10.3')">成員互動洞察</div>
+        <div class="nav-item" data-page="10.4" onclick="goPage('10.4')">對外訊號洞察</div>
+        <div class="nav-item" data-page="10.5" onclick="goPage('10.5')">設定</div>
+      </div>
+    </div>
+    <div class="proto-tag">獨立原型，尚未併入後台。<br>依 PRD V2.0（2026-10-16）；「假設 Xn」為暫定規則。</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="breadcrumb"><span id="bc-section">對話互動分析</span><span class="sep">/</span><span class="current" id="bc-page">總覽</span></div>
+      <div class="topbar-actions" style="margin-left:auto;"><div class="avatar">GC</div></div>
+    </div>
+    <style>
+      .ca-proto { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; padding:8px 14px; margin-bottom:16px; border:1px dashed #F59E0B; border-radius:var(--radius); background:var(--warning-soft); font-size:12px; color:#92400e; }
+      .ca-proto b { font-weight:600; }
+      .ca-proto select { height:26px; font-size:12px; border:1px solid var(--border-strong); border-radius:var(--radius-sm); background:var(--surface); padding:0 6px; }
+      .ca-proto .btn.sm { background:var(--surface); }
+      .ca-head-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+      .ca-head-tools .input { height:34px; }
+      .ca-upd { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-secondary); padding-left:8px; border-left:1px solid var(--border); }
+      .ca-upd .t { white-space:nowrap; }
+      .ca-note { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 12px; border-radius:var(--radius-sm); background:var(--info-soft); color:var(--info); font-size:12px; font-weight:500; }
+      .ca-asm { display:inline-flex; align-items:center; gap:3px; height:20px; padding:0 7px; margin-left:4px; border-radius:999px; border:1px dashed #d97706; background:#fff7e6; color:#b45309; font-size:11px; font-weight:600; cursor:pointer; vertical-align:middle; white-space:nowrap; line-height:1; }
+      .ca-asm.lv2 { border-color:#d1d5db; background:#f9fafb; color:var(--text-secondary); }
+      .ca-asm:hover { filter:brightness(.96); }
+      .ca-alert { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:var(--radius); margin-bottom:16px; font-size:13px; }
+      .ca-alert.danger { background:var(--danger-soft); color:var(--danger); border:1px solid rgba(220,38,38,.23); }
+      .ca-alert.info { background:var(--info-soft); color:#1d5fb8; border:1px solid rgba(32,128,240,.3); }
+      .ca-alert a { color:inherit; font-weight:600; text-decoration:underline; cursor:pointer; margin-left:auto; }
+      .ca-sec-title { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--text-secondary); margin:4px 0 10px; }
+      .ca-sec-title .sub { font-weight:400; color:var(--text-muted); }
+      .ca-kpis { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+      .ca-kpis.c3 { grid-template-columns:repeat(3, minmax(0,1fr)); }
+      .ca-kpi { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow-sm); }
+      .ca-kpi.click { cursor:pointer; transition:box-shadow .15s, border-color .15s; }
+      .ca-kpi.click:hover { border-color:var(--primary); box-shadow:var(--shadow-md); }
+      .ca-kpi .l { font-size:12px; color:var(--text-secondary); margin-bottom:4px; display:flex; align-items:center; gap:4px; }
+      .ca-kpi .v { font-size:24px; font-weight:700; line-height:1.3; }
+      .ca-kpi .v small { font-size:13px; font-weight:500; color:var(--text-secondary); margin-left:2px; }
+      .ca-kpi .s { font-size:12px; color:var(--text-secondary); margin-top:4px; }
+      .ca-delta { font-size:12px; font-weight:500; }
+      .ca-delta.up { color:var(--success); } .ca-delta.down { color:var(--danger); } .ca-delta.na { color:var(--text-muted); }
+      .ca-grid2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; margin-bottom:16px; }
+      .ca-card { margin-bottom:16px; }
+      .ca-card .card-head .title { display:flex; align-items:center; gap:6px; }
+      .ca-chart { display:flex; align-items:flex-end; gap:3px; height:140px; padding-top:8px; }
+      .ca-chart .col { flex:1; display:flex; flex-direction:column-reverse; min-width:0; height:100%; justify-content:flex-start; }
+      .ca-chart .seg { width:100%; border-radius:2px 2px 0 0; }
+      .ca-chart .seg.a { background:var(--primary); }
+      .ca-chart .seg.b { background:#9cc7ff; }
+      .ca-chart .col:hover .seg { filter:brightness(.9); }
+      .ca-axis { display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-top:6px; }
+      .ca-legend { display:flex; gap:12px; font-size:12px; color:var(--text-secondary); }
+      .ca-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+      .ca-ratio { display:flex; align-items:center; gap:8px; min-width:120px; }
+      .ca-ratio .track { flex:1; height:6px; background:var(--hover); border-radius:999px; overflow:hidden; }
+      .ca-ratio .fill { height:100%; background:var(--primary); border-radius:999px; }
+      .ca-ratio .fill.warn { background:var(--warning); } .ca-ratio .fill.danger { background:var(--danger); }
+      .ca-ratio span { font-size:12px; color:var(--text-secondary); min-width:38px; text-align:right; }
+      .ca-sub { font-size:12px; color:var(--text-muted); margin-top:2px; }
+      .ca-link { color:var(--primary); cursor:pointer; font-size:12px; font-weight:500; background:none; border:none; padding:0; }
+      .ca-link:hover { text-decoration:underline; }
+      .ca-tr-click { cursor:pointer; }
+      .ca-subtabs { display:flex; gap:6px; margin-bottom:12px; }
+      .ca-subtab { height:28px; padding:0 12px; border-radius:999px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text-secondary); font-size:12px; font-weight:500; }
+      .ca-subtab.active { background:var(--primary-soft); border-color:var(--primary); color:var(--primary); font-weight:600; }
+      .ca-subtab .n { margin-left:4px; opacity:.75; }
+      .ca-filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+      .ca-filters .search-input { width:240px; }
+      .ca-filters select.input { min-width:120px; }
+      .ca-fbtn { font-weight:400; }
+      .ca-tablewrap { overflow-x:auto; }
+      .ca-tablewrap .data-table th.sort { cursor:pointer; user-select:none; }
+      .ca-tablewrap .data-table th.sort:hover { color:var(--primary); }
+      .ca-tablewrap .data-table th .arr { font-size:10px; color:var(--primary); margin-left:2px; }
+      .ca-tablewrap .data-table td { vertical-align:top; }
+      .ca-num { text-align:right !important; font-variant-numeric:tabular-nums; }
+      .ca-warn-txt { color:var(--danger); font-weight:600; }
+      .ca-chips { display:flex; flex-wrap:wrap; gap:4px; }
+      .ca-pending { display:flex; align-items:center; gap:20px; padding:18px 20px; }
+      .ca-pending .big { font-size:36px; font-weight:700; color:var(--danger); line-height:1; }
+      .ca-pending .big.zero { color:var(--success); }
+      .ca-pending .txt { font-size:13px; color:var(--text-secondary); line-height:1.7; }
+      .ca-pending .txt b { color:var(--text); }
+      .ca-pending .act { margin-left:auto; display:flex; gap:8px; }
+      .ca-state { text-align:center; padding:64px 24px; color:var(--text-secondary); }
+      .ca-state .ttl { font-size:16px; font-weight:600; color:var(--text); margin-bottom:6px; }
+      .ca-progress { width:280px; height:6px; background:var(--hover); border-radius:999px; margin:16px auto 0; overflow:hidden; }
+      .ca-progress div { height:100%; background:var(--primary); }
+      .ca-owner-sel { height:28px; font-size:12px; padding:0 6px; border:1px solid var(--border-strong); border-radius:var(--radius-sm); max-width:150px; }
+      .ca-owner-sel:disabled { background:var(--hover); color:var(--text-secondary); cursor:not-allowed; }
+      .ca-pop { position:absolute; z-index:70; min-width:220px; max-width:340px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:12px 14px; font-size:13px; line-height:1.6; }
+      .ca-pop .h { font-weight:600; margin-bottom:4px; display:flex; align-items:center; gap:6px; }
+      .ca-pop .lv { font-size:11px; padding:0 6px; border-radius:999px; background:#fff7e6; color:#b45309; border:1px solid rgba(180,83,9,.25); }
+      .ca-pop .lv.lv2 { background:#f3f4f6; color:var(--text-secondary); border-color:var(--border); }
+      .ca-pop label { display:flex; align-items:center; gap:8px; padding:4px 0; cursor:pointer; }
+      .ca-pop label.child { padding-left:20px; }
+      .ca-set-row { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) 270px; gap:16px; align-items:center; padding:14px 0; border-bottom:1px solid var(--border); }
+      .ca-set-row:last-child { border-bottom:none; }
+      .ca-set-row .t { font-weight:600; font-size:13px; }
+      .ca-set-row .d { font-size:12px; color:var(--text-muted); margin-top:2px; }
+      .ca-set-row .rg { font-size:12px; color:var(--text-secondary); }
+      .ca-set-row .err { font-size:12px; color:var(--danger); margin-top:4px; }
+      .ca-days { display:flex; gap:4px; flex-wrap:wrap; }
+      .ca-days label { display:inline-flex; align-items:center; justify-content:center; width:30px; height:28px; border:1px solid var(--border-strong); border-radius:var(--radius-sm); font-size:12px; cursor:pointer; user-select:none; }
+      .ca-days input { display:none; }
+      .ca-days label.on { background:var(--primary-soft); border-color:var(--primary); color:var(--primary); font-weight:600; }
+      .ca-kv { display:grid; grid-template-columns:140px 1fr; gap:8px 16px; font-size:13px; }
+      .ca-kv .k { color:var(--text-secondary); }
+      .ca-botprev { background:#f0f2f5; border-radius:var(--radius); padding:16px; }
+      .ca-botmsg { background:var(--surface); border-radius:12px; padding:12px 14px; font-size:13px; margin-bottom:10px; box-shadow:var(--shadow-sm); }
+      .ca-botcards { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+      .ca-botcard { flex:0 0 190px; background:var(--surface); border-radius:12px; padding:12px; font-size:12px; box-shadow:var(--shadow-sm); }
+      .ca-botcard .nm { font-weight:600; font-size:13px; margin-bottom:6px; }
+      .ca-botcard .btn { width:100%; margin-top:10px; height:30px; font-size:12px; }
+      .ca-dr-sec { margin-bottom:22px; }
+      .ca-dr-sec h4 { font-size:13px; font-weight:600; margin:0 0 10px; display:flex; align-items:center; gap:6px; }
+      .ca-dr-meta { font-size:12px; color:var(--text-secondary); margin-top:4px; }
+      .ca-rename { height:32px; font-size:16px; font-weight:600; width:100%; }
+      .ca-log { border-left:2px solid var(--border); padding-left:14px; }
+      .ca-log .it { position:relative; padding-bottom:12px; font-size:13px; }
+      .ca-log .it::before { content:""; position:absolute; left:-19px; top:6px; width:8px; height:8px; border-radius:50%; background:var(--border-strong); }
+      .ca-log .it.sys::before { background:var(--text-muted); }
+      .ca-log .it .w { font-size:12px; color:var(--text-muted); }
+      .ca-mini-tbl { width:100%; border-collapse:collapse; font-size:12px; }
+      .ca-mini-tbl th, .ca-mini-tbl td { padding:8px 6px; border-bottom:1px solid var(--border); text-align:left; }
+      .ca-mini-tbl th { color:var(--text-secondary); font-weight:500; background:#FAFAFC; }
+      .ca-disclaimer { font-size:12px; color:var(--text-secondary); background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); padding:8px 12px; margin-bottom:16px; }
+      .ca-asm-list .it { padding:12px 0; border-bottom:1px solid var(--border); font-size:13px; line-height:1.7; }
+      .ca-asm-list .it:last-child { border-bottom:none; }
+      .ca-asm-list .q { color:var(--text-secondary); font-size:12px; }
+      @media (max-width: 1100px) { .ca-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } .ca-grid2 { grid-template-columns:1fr; } }
+    </style>
+
+    <!-- ============= 10.1 總覽 ============= -->
+    <section id="page-10.1" class="page-wrap hidden"><div id="ca-root-10.1"></div></section>
+    <!-- ============= 10.2 對話洞察 ============= -->
+    <section id="page-10.2" class="page-wrap hidden"><div id="ca-root-10.2"></div></section>
+    <!-- ============= 10.3 成員互動洞察 ============= -->
+    <section id="page-10.3" class="page-wrap hidden"><div id="ca-root-10.3"></div></section>
+    <!-- ============= 10.4 對外訊號洞察 ============= -->
+    <section id="page-10.4" class="page-wrap hidden"><div id="ca-root-10.4"></div></section>
+    <!-- ============= 10.5 設定 ============= -->
+    <section id="page-10.5" class="page-wrap hidden"><div id="ca-root-10.5"></div></section>
+
+    <!-- 10.x 共用:對話詳情抽屜 / 確認視窗 / 浮動說明 -->
+    <div class="drawer-overlay" id="ca-drawer-ov" onclick="CA.closeDrawer()"></div>
+    <aside class="drawer drawer-lg" id="ca-drawer" aria-label="對話詳情"></aside>
+    <div class="modal-overlay" id="ca-modal" onclick="if(event.target===this) CA.closeModal()">
+      <div class="modal" style="width:480px;">
+        <div class="modal-head"><h3 class="modal-title" id="ca-modal-title"></h3>
+          <button class="icon-btn" onclick="CA.closeModal()" aria-label="關閉"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <div class="modal-body" id="ca-modal-body"></div>
+        <div class="modal-foot" id="ca-modal-foot"></div>
+      </div>
+    </div>
+    <div class="ca-pop" id="ca-pop" hidden></div>
+  </main>
+</div>
+
+<div id="sync-toast" style="position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:#1e293b;color:#fff;padding:10px 20px;border-radius:var(--radius);font-size:13px;display:flex;align-items:center;gap:8px;opacity:0;transition:all 0.3s;pointer-events:none;z-index:9999;">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+  <span>已成功同步 Admin 後端資料庫</span>
+</div>
+
+<script>
+  // ===== 頁面切換(精簡版,對應後台 goPage)=====
+  var PAGE_MAP = { '10.1': '總覽', '10.2': '對話洞察', '10.3': '成員互動洞察', '10.4': '對外訊號洞察', '10.5': '設定' };
+  function goPage(id) {
+    document.querySelectorAll('section[id^="page-"]').forEach(function (s) { s.classList.add('hidden'); });
+    var t = document.getElementById('page-' + id); if (t) t.classList.remove('hidden');
+    document.querySelectorAll('.sidebar .nav-item').forEach(function (el) { el.classList.remove('active'); });
+    var nav = document.querySelector('.nav-item[data-page="' + id + '"]'); if (nav) nav.classList.add('active');
+    document.getElementById('bc-page').textContent = PAGE_MAP[id] || '';
+    if (typeof CA !== 'undefined') CA.render(id);
+    window.scrollTo(0, 0);
+  }
+  function toggleGroup(id) { document.getElementById(id).classList.toggle('open'); }
+  function showSyncToast(message) {
+    var t = document.getElementById('sync-toast');
+    if (!t) return;
+    var msgEl = t.querySelector('span') || t;
+    if (!t.dataset.defaultMessage) t.dataset.defaultMessage = msgEl.textContent.trim();
+    if (message) msgEl.textContent = message;
+    t.style.opacity = '1';
+    t.style.transform = 'translateX(-50%) translateY(0)';
+    if (window._syncToastTimer) clearTimeout(window._syncToastTimer);
+    window._syncToastTimer = setTimeout(function() {
+      t.style.opacity = '0';
+      t.style.transform = 'translateX(-50%) translateY(20px)';
+      msgEl.textContent = t.dataset.defaultMessage || '已成功同步 Admin 後端資料庫';
+    }, 2500);
+  }
+</script>
+<script>
+/* 對話互動分析 Conversation Analytics — 模組 A
+   - 依《對話互動分析_需求規格 V2.0》(Geer,2026-10-16)。
+   - PRD 未定義的 🔴 規則,先採 spec/互動分析_PRD-V2_待釐清清單.md 的建議當預設,畫面上以「假設 Xn」標示,點擊可看採用內容。
+   - 頁首虛線黃框是「原型切換」(角色、資料狀態),正式產品沒有。
+   - 純前端假資料;時間模擬為 2026/10/19 10:42,排程資料更新至 2026/10/19 03:00。 */
+var CA = (function () {
+  // ---------- 時間 ----------
+  var NOW = new Date(2026, 9, 19, 10, 42);
+  var SCHED_T = new Date(2026, 9, 19, 3, 0);
+  var D = { t: new Date(SCHED_T), manual: false, by: '', cooldown: false, state: 'ok', failNext: false };
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(d) { return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function fmtD(d) { return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()); }
+  function ymd(d) { return '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()); }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function md(d) { return (d.getMonth() + 1) + '/' + d.getDate(); }
+  function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+  function day0(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function parseT(s) { var m = s.match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/); return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]); }
+  function diffDays(a, b) { return Math.round((day0(a) - day0(b)) / 864e5); }
+  // 假設 E2:排程更新時迄日＝前一天整天;手動更新後迄日＝今天
+  function endDay() { return D.manual ? day0(D.t) : addDays(day0(D.t), -1); }
+  function dataStart() { return addDays(endDay(), -179); }
+
+  // ---------- 判斷規則(設定頁可改)----------
+  var TH_DEF = { unused: 7, silent: 14, sgroup: 30, idle: 14, hot: 3, reply: 4, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' };
+  var TH = JSON.parse(JSON.stringify(TH_DEF));
+
+  // ---------- 組織圖 ----------
+  var TREE = [{ n: '總經理室', c: [] }, { n: '業務處', c: ['業務一部', '業務二部'] }, { n: '客服部', c: [] }, { n: '資訊部', c: [] }, { n: '行政部', c: [] }];
+  var ALL_DEPTS = ['總經理室', '業務處', '業務一部', '業務二部', '客服部', '資訊部', '行政部'];
+  function expand(d) { var t = TREE.filter(function (x) { return x.n === d; })[0]; return t ? [d].concat(t.c) : [d]; }
+  function isChild(d) { return TREE.some(function (x) { return x.c.indexOf(d) >= 0; }); }
+
+  // ---------- 角色(原型切換)----------
+  var ROLES = {
+    admin:  { n: '鄭志明', t: '總管理員（IT 導入負責人也設為總管理員）', admin: true, depts: null, edit: true, set: true },
+    upper:  { n: '蔡宗翰', t: '業務處 處長（可看 3 個部門）', depts: ['業務處'], edit: true, set: false },
+    lead1:  { n: '王建民', t: '業務一部 經理（角色另有「設定」權限）', depts: ['業務一部'], edit: true, set: true },
+    viewer: { n: '李承翰', t: '業務二部 副理（只有檢視權限）', depts: ['業務二部'], edit: false, set: false },
+    nodept: { n: '鄭雅文', t: '顧問（組織圖沒有所屬部門）', depts: [], edit: false, set: false }
+  };
+
+  // ---------- 成員 ----------
+  // ll 最後登入、ls 最後發話(null＝沒有);lg/sp/im/om/cv/ct/nc 為 30 天基準;avg 平均回覆(營業小時)、over 超時比例%
+  var MEMBERS = [
+    { id: 'm18', n: '鄭志明', a: 'zhiming.cheng', d: '總經理室', ll: '2026/10/18 21:05', ls: '2026/10/18 20:40', lg: 24, sp: 20, im: 160, om: 12, cv: 10, ct: 2, nc: 0, avg: 1.2, over: 10 },
+    { id: 'm17', n: '蔡宗翰', a: 'zonghan.tsai', d: '業務處', ll: '2026/10/18 19:20', ls: '2026/10/17 18:02', lg: 20, sp: 14, im: 110, om: 30, cv: 8, ct: 3, nc: 1, avg: 1.0, over: 6 },
+    { id: 'm1', n: '陳怡君', a: 'yichun.chen', d: '業務一部', ll: '2026/10/18 22:31', ls: '2026/10/18 22:15', lg: 22, sp: 20, im: 180, om: 310, cv: 14, ct: 14, nc: 3, avg: 0.6, over: 8 },
+    { id: 'm2', n: '王建民', a: 'jianmin.wang', d: '業務一部', ll: '2026/10/18 17:48', ls: '2026/10/17 16:30', lg: 20, sp: 18, im: 240, om: 95, cv: 11, ct: 6, nc: 1, avg: 1.4, over: 12 },
+    { id: 'm3', n: '林佳蓉', a: 'jiarong.lin', d: '業務一部', ll: '2026/10/18 18:02', ls: '2026/10/16 11:20', lg: 21, sp: 15, im: 120, om: 160, cv: 9, ct: 9, nc: 2, avg: 3.2, over: 31 },
+    { id: 'm4', n: '張志豪', a: 'zhihao.chang', d: '業務一部', left: true, ll: '2026/08/29 18:00', ls: '2026/08/29 17:40', lg: 0, sp: 0, im: 0, om: 0, cv: 0, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm5', n: '黃雅婷', a: 'yating.huang', d: '業務二部', ll: '2026/10/18 20:11', ls: '2026/10/18 19:55', lg: 22, sp: 21, im: 150, om: 280, cv: 12, ct: 12, nc: 4, avg: 0.9, over: 10 },
+    { id: 'm6', n: '李承翰', a: 'chenghan.li', d: '業務二部', ll: '2026/10/16 09:30', ls: '2026/10/15 17:10', lg: 16, sp: 12, im: 90, om: 120, cv: 8, ct: 7, nc: 1, avg: 2.1, over: 18 },
+    { id: 'm7', n: '吳淑芬', a: 'shufen.wu', d: '業務二部', ll: '2026/10/18 15:40', ls: '2026/10/17 15:22', lg: 19, sp: 17, im: 70, om: 140, cv: 7, ct: 8, nc: 2, avg: 1.8, over: 15 },
+    { id: 'm20', n: '江明哲', a: 'mingzhe.chiang', d: '業務二部', notopen: true, ll: null, ls: null, lg: 0, sp: 0, im: 0, om: 0, cv: 0, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm8', n: '劉冠宇', a: 'guanyu.liu', d: '客服部', ll: '2026/10/18 21:50', ls: '2026/10/18 21:45', lg: 22, sp: 22, im: 60, om: 420, cv: 30, ct: 30, nc: 9, avg: 0.3, over: 4 },
+    { id: 'm9', n: '許文馨', a: 'wenxin.hsu', d: '客服部', ll: '2026/10/17 10:05', ls: '2026/09/28 14:00', lg: 12, sp: 3, im: 4, om: 0, cv: 1, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm10', n: '周育德', a: 'yude.chou', d: '資訊部', ll: '2026/10/18 23:02', ls: '2026/10/18 18:30', lg: 22, sp: 20, im: 210, om: 0, cv: 10, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm11', n: '蔡依林', a: 'yilin.tsai', d: '資訊部', ll: '2026/10/15 08:50', ls: '2026/09/22 10:12', lg: 9, sp: 2, im: 3, om: 0, cv: 1, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm12', n: '羅子晴', a: 'ziqing.lo', d: '資訊部', ll: null, ls: null, lg: 0, sp: 0, im: 0, om: 0, cv: 0, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm13', n: '高士傑', a: 'shijie.kao', d: '行政部', ll: '2026/10/08 09:12', ls: '2026/09/18 16:00', lg: 2, sp: 0, im: 0, om: 0, cv: 0, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm14', n: '楊佩珊', a: 'peishan.yang', d: '行政部', ll: '2026/09/03 10:00', ls: null, lg: 0, sp: 0, im: 0, om: 0, cv: 0, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm15', n: '郭家豪', a: 'jiahao.kuo', d: '行政部', ll: null, ls: null, lg: 0, sp: 0, im: 0, om: 0, cv: 0, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm16', n: '謝宛諭', a: 'wanyu.hsieh', d: '行政部', ll: '2026/10/18 12:00', ls: '2026/10/14 15:30', lg: 18, sp: 10, im: 80, om: 0, cv: 6, ct: 0, nc: 0, avg: null, over: null },
+    { id: 'm19', n: '何佳穎', a: 'jiaying.ho', d: null, ll: '2026/10/18 16:20', ls: '2026/10/18 16:05', lg: 15, sp: 12, im: 40, om: 66, cv: 5, ct: 4, nc: 2, avg: 1.6, over: 14 }
+  ];
+  var M = {}; MEMBERS.forEach(function (m) { M[m.id] = m; });
+
+  // ---------- 對外對話 ----------
+  // lastFrom:最後一則是誰發的;wait:客戶最後一則訊息到判斷基準時間的營業小時數
+  function L(t, who, a, sys) { return { t: t, who: who, a: a, sys: !!sys }; }
+  var CONVS = [
+    { id: 'c1', n: '台積電採購 Amy', type: '1:1', ext: 'LINE 用戶', inter: ['m1'], exts: [['Amy 陳', 'LINE 用戶']], owner: 'm1', how: '一對一的同仁', lastFrom: 'ext', wait: 6, last: '2026/10/18 14:02', st: 'pending', m30: 42, our: .55,
+      log: [L('2026/10/19 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c2', n: '鴻海 專案群', type: 'group', ext: '混合', inter: ['m1', 'm3', 'm2'], exts: [['林經理', '其他公司 LINE WORKS'], ['Kevin', '其他公司 LINE WORKS'], ['張工程師', 'LINE 用戶'], ['Mia', 'LINE 用戶'], ['陳協理', '其他公司 LINE WORKS']], owner: 'm1', how: '對話框建立人', lastFrom: 'ext', wait: 9, last: '2026/10/17 11:40', st: 'pending', m30: 186, our: .48,
+      log: [L('2026/10/18 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c3', n: '王先生', type: '1:1', ext: 'LINE 用戶', inter: ['m3'], exts: [['王先生', 'LINE 用戶']], owner: 'm3', how: '一對一的同仁', lastFrom: 'our', wait: 0, last: '2026/09/28 16:20', st: 'pending', m30: 6, our: .6,
+      log: [L('2026/10/12 03:00', '系統', '命中「很久沒動」（14 天），列為待處理', 1)] },
+    { id: 'c4', n: '統一企業 年度合約', type: 'group', ext: '其他公司 LINE WORKS', inter: ['m4', 'm1'], exts: [['周課長', '其他公司 LINE WORKS'], ['小林', '其他公司 LINE WORKS'], ['Grace', '其他公司 LINE WORKS']], owner: 'm4', manual: true, how: '對話框建立人', lastFrom: 'our', wait: 0, last: '2026/09/30 10:05', st: 'pending', m30: 12, our: .5,
+      log: [L('2026/10/14 03:00', '系統', '命中「很久沒動」（14 天），列為待處理', 1), L('2026/08/20 14:02', '王建民（主管）', '負責人改為 張志豪')] },
+    { id: 'c5', n: '宏碁 IT 採購', type: '1:1', ext: '其他公司 LINE WORKS', inter: ['m3'], exts: [['Peter', '其他公司 LINE WORKS']], owner: 'm3', how: '一對一的同仁', lastFrom: 'our', wait: 0, last: '2026/10/16 10:12', st: 'pending', m30: 20, our: .52,
+      log: [L('2026/10/17 03:00', '系統（同仁已回覆，訊號消除）', '待處理 → 無訊號', 1), L('2026/10/15 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c6', n: '全家便利 展店群', type: 'group', ext: 'LINE 用戶', inter: ['m5', 'm6'], exts: [['店長 A', 'LINE 用戶'], ['店長 B', 'LINE 用戶'], ['區經理', 'LINE 用戶'], ['設計師', 'LINE 用戶']], owner: 'm5', how: '對話框建立人', lastFrom: 'our', wait: 0, last: '2026/10/18 20:30', st: 'pending', m30: 120, our: .45, log: [] },
+    { id: 'c7', n: '陳小姐', type: '1:1', ext: 'LINE 用戶', inter: ['m6'], exts: [['陳小姐', 'LINE 用戶']], owner: 'm6', how: '一對一的同仁', lastFrom: 'ext', wait: 72, last: '2026/10/01 15:10', st: 'skip', m30: 4, our: .4,
+      log: [L('2026/10/13 15:40', '蔡宗翰（主管）', '標記為不需處理'), L('2026/10/02 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c8', n: '緯創 樣品討論', type: 'group', ext: '混合', inter: ['m5', 'm8'], exts: [['Jason', '其他公司 LINE WORKS'], ['小美', 'LINE 用戶']], owner: 'm5', how: '群組由客戶建立 → 第一位發話的同仁', fallback: true, lastFrom: 'ext', wait: 5, last: '2026/10/17 16:45', st: 'pending', m30: 38, our: .5,
+      log: [L('2026/10/18 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c9', n: '李董', type: '1:1', ext: 'LINE 用戶', inter: ['m7'], exts: [['李董', 'LINE 用戶']], owner: 'm7', how: '一對一的同仁', lastFrom: 'our', wait: 0, last: '2026/10/12 09:20', st: 'pending', m30: 2, our: .5, log: [] },
+    { id: 'c10', n: '華碩 業務對接', type: '1:1', ext: '其他公司 LINE WORKS', inter: ['m5'], exts: [['Ivy', '其他公司 LINE WORKS']], owner: 'm5', how: '一對一的同仁', lastFrom: 'ext', wait: 7, last: '2026/10/17 10:30', st: 'pending', m30: 26, our: .5,
+      log: [L('2026/10/18 03:00', '系統', '標記不需處理後出現新訊息，且再次命中「未回覆客戶」，重新列為待處理並通知', 1), L('2026/10/09 11:05', '黃雅婷（Bot 回報）', '標記為不需處理'), L('2026/10/09 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c11', n: '遠東百貨 活動群', type: 'group', ext: 'LINE 用戶', inter: ['m5', 'm6', 'm7'], exts: [['企劃 Rita', 'LINE 用戶'], ['樓管', 'LINE 用戶'], ['攝影師', 'LINE 用戶'], ['助理', 'LINE 用戶']], owner: 'm6', manual: true, how: '對話框建立人', lastFrom: 'our', wait: 0, last: '2026/10/18 18:12', st: 'pending', m30: 100, our: .5,
+      log: [L('2026/10/02 16:20', '蔡宗翰（主管）', '負責人改為 李承翰')] },
+    { id: 'c12', n: '張太太', type: '1:1', ext: 'LINE 用戶', inter: ['m1'], exts: [['張太太', 'LINE 用戶']], owner: 'm1', how: '一對一的同仁', lastFrom: 'our', wait: 0, last: '2026/10/16 13:40', st: 'pending', m30: 15, our: .55, log: [] },
+    { id: 'c13', n: '廣達 RFQ', type: 'group', ext: '其他公司 LINE WORKS', inter: ['m3', 'm2'], exts: [['Tom', '其他公司 LINE WORKS']], owner: 'm3', how: '對話框建立人', lastFrom: 'ext', wait: 120, last: '2026/09/14 15:00', st: 'pending', m30: 9, our: .45,
+      log: [L('2026/09/15 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c14', n: '日月光 品保', type: '1:1', ext: '其他公司 LINE WORKS', inter: ['m7'], exts: [['品保 Lin', '其他公司 LINE WORKS']], owner: 'm7', how: '一對一的同仁', lastFrom: 'ext', wait: 5, last: '2026/10/17 15:20', st: 'pending', m30: 18, our: .5,
+      log: [L('2026/10/18 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c15', n: '小吳（舊客戶）', type: '1:1', ext: 'LINE 用戶', inter: [], exts: [['小吳', 'LINE 用戶']], owner: null, deletedOwner: '鄭凱文', ownerDept: '業務二部', how: '負責人帳號已刪除', lastFrom: 'ext', wait: 40, last: '2026/10/13 11:00', st: 'pending', m30: 5, our: .4,
+      log: [L('2026/10/14 03:00', '系統', '命中「未回覆客戶」，列為待處理；負責人帳號已刪除，Bot 不推播', 1)] },
+    { id: 'c16', n: '中華電信 窗口', type: '1:1', ext: '其他公司 LINE WORKS', inter: ['m2'], exts: [['窗口 Wu', '其他公司 LINE WORKS']], owner: 'm2', how: '一對一的同仁', lastFrom: 'our', wait: 0, last: '2026/10/18 11:10', st: 'pending', m30: 22, our: .55, log: [] },
+    { id: 'c17', n: '客訴 林先生', type: '1:1', ext: 'LINE 用戶', inter: ['m8'], exts: [['林先生', 'LINE 用戶']], owner: 'm8', how: '一對一的同仁', lastFrom: 'ext', wait: 8, last: '2026/10/17 09:40', st: 'pending', m30: 30, our: .5,
+      log: [L('2026/10/18 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c18', n: '2025 展覽客戶群', type: 'group', ext: 'LINE 用戶', inter: ['m3', 'm1'], exts: [['參展商 1', 'LINE 用戶'], ['參展商 2', 'LINE 用戶']], owner: 'm3', how: '對話框建立人', lastFrom: 'our', wait: 0, last: '2026/06/17 10:00', st: 'skip', m30: 0, our: .5,
+      log: [L('2026/07/02 09:30', '王建民（主管）', '標記為不需處理'), L('2026/07/01 03:00', '系統', '命中「很久沒動」（14 天），列為待處理', 1)] },
+    { id: 'c19', n: '好市多 採購', type: 'group', ext: '混合', inter: ['m6', 'm7'], exts: [['Buyer', '其他公司 LINE WORKS'], ['物流', 'LINE 用戶'], ['Nina', 'LINE 用戶']], owner: 'm6', how: '對話框建立人', lastFrom: 'our', wait: 0, last: '2026/10/17 14:30', st: 'pending', m30: 64, our: .5, log: [] },
+    { id: 'c20', n: '佳世達 窗口', type: '1:1', ext: '其他公司 LINE WORKS', inter: ['m2'], exts: [['Allen', '其他公司 LINE WORKS']], owner: 'm2', how: '一對一的同仁', lastFrom: 'our', wait: 0, last: '2026/10/10 10:15', st: 'pending', m30: 11, our: .55, log: [] },
+    { id: 'c21', n: '新竹經銷 阿德', type: '1:1', ext: 'LINE 用戶', inter: ['m19'], exts: [['阿德', 'LINE 用戶']], owner: 'm19', how: '一對一的同仁', lastFrom: 'ext', wait: 6, last: '2026/10/17 17:30', st: 'pending', m30: 33, our: .5,
+      log: [L('2026/10/18 03:00', '系統', '命中「未回覆客戶」，列為待處理', 1)] },
+    { id: 'c22', n: '聯發科 導入專案', type: 'group', ext: '其他公司 LINE WORKS', inter: ['m6', 'm5'], exts: [['Sam', '其他公司 LINE WORKS'], ['Joy', '其他公司 LINE WORKS']], owner: 'm6', how: '對話框建立人已刪除 → 第一位發話的同仁', fallback: true, lastFrom: 'our', wait: 0, last: '2026/10/18 10:00', st: 'pending', m30: 48, our: .6, log: [] }
+  ];
+  CONVS.forEach(function (c) { c.sys = c.n; c.size = c.inter.length + c.exts.length + (c.owner ? 0 : 1); });
+
+  // ---------- 對內對話 ----------
+  var INTERNAL = [
+    { id: 'i1', n: '業務一部', type: '部門群組', mem: ['m1', 'm2', 'm3', 'm4'], m30: 420, last: '2026/10/18 18:30' },
+    { id: 'i2', n: '業務二部', type: '部門群組', mem: ['m5', 'm6', 'm7'], m30: 380, last: '2026/10/18 17:40' },
+    { id: 'i3', n: '行政部', type: '部門群組', mem: ['m13', 'm14', 'm15', 'm16'], m30: 12, last: '2026/09/14 10:20' },
+    { id: 'i4', n: 'Q4 展會籌備', type: '群組', mem: ['m1', 'm2', 'm5', 'm7', 'm8', 'm10', 'm16', 'm17', 'm18'], m30: 260, last: '2026/10/18 16:00' },
+    { id: 'i5', n: '2025 尾牙小組', type: '群組', mem: ['m13', 'm14', 'm16', 'm9', 'm11', 'm2'], m30: 0, last: '2026/04/23 12:00' },
+    { id: 'i6', n: 'IT 公告', type: '群組', mem: ['m10', 'm11', 'm12', 'm1', 'm2', 'm3', 'm5', 'm6', 'm7', 'm8', 'm9', 'm13', 'm14', 'm15', 'm16', 'm17'], m30: 8, last: '2026/09/07 09:00' },
+    { id: 'i7', n: '業務週會', type: '群組', mem: ['m1', 'm2', 'm3', 'm5', 'm6', 'm7', 'm17', 'm18'], m30: 75, last: '2026/10/13 09:30' },
+    { id: 'i8', n: '陳怡君、王建民', type: '一對一', mem: ['m1', 'm2'], m30: 96, last: '2026/10/18 18:10' },
+    { id: 'i9', n: '周育德、謝宛諭', type: '一對一', mem: ['m10', 'm16'], m30: 40, last: '2026/10/16 14:00' },
+    { id: 'i10', n: '黃雅婷、劉冠宇', type: '一對一', mem: ['m5', 'm8'], m30: 28, last: '2026/10/17 11:00' },
+    { id: 'i11', n: '客服交接', type: '群組', mem: ['m8', 'm9', 'm19'], m30: 22, last: '2026/10/15 18:00' }
+  ];
+  INTERNAL.forEach(function (c) { c.size = c.mem.length; });
+
+  // ---------- 假設(對應 spec/互動分析_PRD-V2_待釐清清單.md)----------
+  var ASM = {
+    B1: [1, 'IT 要看全公司 → 設為總管理員', 'IT 需設為「總管理員」才能看全公司的使用情形；非總管理員的 IT 只看得到自己部門。'],
+    B2: [1, '有權限就依部門看資料，不限主管', '維持 PRD：擁有本模組權限的人，就能看所屬部門（含子部門）所有同仁的數據，不限主管；角色設定頁加提示，由客戶自行控管授權對象。'],
+    B3: [1, '權限拆「分析頁面」與「設定」', '角色權限矩陣新增「對話互動分析」，子項「分析頁面」（檢視／編輯／下載）、「設定」（檢視／編輯）。編輯＝可改處理狀態、負責人、對話名稱。'],
+    B4: [1, '帳號刪除後依「最後所屬部門」決定範圍', '負責人帳號刪除後，以刪除前最後所屬部門決定這筆對話的資料範圍，讓該部門主管看得到、可以改派。'],
+    C1: [1, '不需處理不計入需要跟進與風險率', '標記「不需處理」的對話，不計入需要跟進、風險率與成員的需要跟進數。副作用：需要跟進＝待處理，兩個數字會一樣，建議 PM 考慮合併成一個指標。'],
+    C2: [1, '新訊號＝出現新訊息後再次命中', '以「對話出現新訊息」為重置點：新訊息之後再次命中任一訊號才算新訊號，自動回到待處理並重新通知。「很久沒動」天數持續增加不算新訊號。不需處理作用在整個對話，不分訊號。'],
+    C3: [1, '不需處理在出現新訊息後移出清單', '不需處理的對話，出現新訊息（訊號消除）後移出對外訊號清單；沒有新訊息就留在清單，可用「處理狀態」篩選隱藏。'],
+    C4: [1, 'Bot 開啟時，離職／刪除者的對話主管可處理', 'Bot 通知開啟時主管原則上唯讀；但負責人已離職或帳號已刪除的對話，主管可以直接標記「不需處理」或改派負責人。'],
+    C5: [1, '無負責人仍計入待處理，另外提示', '負責人帳號已刪除的對話仍計入待處理（確實沒人處理），提示列另顯示「無負責人 n」可一鍵篩選；群組可改派，一對一無法改派時由主管標記不需處理。'],
+    D1: [1, '建立人不是同仁 → 第一位發話的同仁', '群組由客戶／其他公司建立，或建立人帳號已刪除時，預設負責人改為第一位在群組發話的同仁。'],
+    E1: [1, '上期超出 180 天時顯示「—」', '選「近 180 天」或自訂期間的上一期超出近 180 天時，較上期顯示「—」；新聯絡人也顯示「—」（無法判斷以前是否互動過）。'],
+    F1: [1, '使用狀態互斥；總覽活躍含沉默', '判斷順序：從未登入 → 未使用 → 沉默 → 活躍，每人只落一種。總覽「活躍成員」卡含沉默成員，所以卡片數字＝成員互動洞察篩選「活躍」＋「沉默」。'],
+    F2: [1, '未開通成員不算有效帳號', '未開通成員不算有效帳號，不進啟用率、使用率的分母；總覽另外標示人數，成員互動洞察照列並標「未開通」。'],
+    F3: [1, '風險率分母＝近 180 天有訊息的對外對話', '風險率分母＝近 180 天內有任何訊息、且在資料範圍內的對外對話。'],
+    E2: [2, '迄日：排程為前一天、手動更新含今天', '排程更新（03:00）時，分析期間迄日為前一天整天，避免最後一天只有 3 小時資料；手動更新後，迄日改為今天。'],
+    D2: [2, '一對一負責人不能改', '一對一只有一位同仁，負責人下拉停用。'],
+    F4: [2, '回覆時間歸給回覆的人', '有回覆的算「回覆的同仁」；至迄日仍未回覆且已超時的算「負責人」。'],
+    G1: [2, '手動更新全公司共用＋15 分鐘冷卻', '手動更新全公司共用，按完 15 分鐘內不能再按；頁首顯示由誰更新。'],
+    C8: [2, '抽屜唯讀', '抽屜一律唯讀，改處理狀態或負責人請到對外訊號洞察。'],
+    F5: [2, 'Bot 標題改「需要跟進」', 'Bot 標題改為「你有 n 個客戶對話需要跟進」，因為卡片也包含「很久沒動」。']
+  };
+  function asm(k) { var a = ASM[k]; return '<button type="button" class="ca-asm' + (a[0] === 2 ? ' lv2' : '') + '" onclick="CA.showAsm(event,\'' + k + '\')" title="' + esc(a[1]) + '">假設 ' + k + '</button>'; }
+
+  // ---------- 狀態 ----------
+  var S = {
+    page: '10.1', role: 'admin', view: 'all', period: '30', cFrom: null, cTo: null,
+    ovTab: 'in', ovTrend: 'active',
+    ci: { tab: 'in',
+      in: { q: '', depts: [], st: 'all', part: null, sort: 'msg', type: 'all' },
+      out: { q: '', ext: 'all', tag: 'all', depts: [], owner: null, sort: 'msg', type: 'all' } },
+    mi: { tab: 'in', q: '', depts: [], use: 'all', sIn: { k: 'lg', d: 1 }, sOut: { k: 'follow', d: -1 } },
+    sg: { q: '', st: 'all', sig: 'all', ext: 'all', depts: [], owner: null, sort: 'old', noOwner: false },
+    bot: { on: false, time: '09:00', name: '業務小幫手', prev: 'm1' },
+    thErr: {}, drawer: null, renaming: false
+  };
+
+  // ---------- 小工具 ----------
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+  function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+  function role() { return ROLES[S.role]; }
+  function num(n) { return n == null ? '—' : Number(n).toLocaleString('en-US'); }
+  function pct(a, b) { return b ? Math.round(a / b * 1000) / 10 : 0; }
+  function toast(m) { if (typeof showSyncToast === 'function') showSyncToast(m); }
+  function ratio(p, cls) { return '<div class="ca-ratio"><div class="track"><div class="fill ' + (cls || '') + '" style="width:' + Math.min(100, p) + '%"></div></div><span>' + p + '%</span></div>'; }
+
+  // ---------- 期間 ----------
+  function pDays() { if (S.period === 'custom') return diffDays(S.cTo, S.cFrom) + 1; return +S.period; }
+  function pEnd() { return S.period === 'custom' ? S.cTo : endDay(); }
+  function pStart() { return S.period === 'custom' ? S.cFrom : addDays(pEnd(), -(pDays() - 1)); }
+  function hasPrev() { return addDays(pStart(), -pDays()) >= dataStart(); }
+  function rangeLabel() { return fmtD(pStart()) + '–' + fmtD(pEnd()); }
+  function f() { return pDays() / 30; }
+  function delta(cur, key, invert) {
+    if (!hasPrev()) return '<span class="ca-delta na">較上期 —</span>' + asm('E1');
+    var r = ((hash(key + S.period) % 31) - 12) / 100;
+    var prev = Math.max(1, Math.round(cur / (1 + r)));
+    var d = pct(cur - prev, prev); var up = d >= 0;
+    var good = invert ? !up : up;
+    return '<span class="ca-delta ' + (d === 0 ? 'na' : good ? 'up' : 'down') + '">較上期 ' + (up ? '▲' : '▼') + ' ' + Math.abs(d) + '%</span>';
+  }
+
+  // ---------- 資料範圍 ----------
+  function roleDepts() {
+    var r = role(); if (r.admin) return ALL_DEPTS.slice();
+    var s = []; r.depts.forEach(function (d) { expand(d).forEach(function (x) { if (s.indexOf(x) < 0) s.push(x); }); }); return s;
+  }
+  function scope() {
+    if (S.view === 'all') return { depts: roleDepts(), un: !!role().admin };
+    var rd = roleDepts();
+    return { depts: expand(S.view).filter(function (x) { return rd.indexOf(x) >= 0; }), un: false };
+  }
+  function inScope(d) { var sc = scope(); return d == null ? sc.un : sc.depts.indexOf(d) >= 0; }
+  function deptMatch(d, sel) { return !sel.length || sel.some(function (s) { return expand(s).indexOf(d) >= 0; }); }
+  function convDept(c) { return c.owner ? M[c.owner].d : c.ownerDept; } // 假設 B4
+  function extInScope(c) { return inScope(convDept(c)); }
+  function intInScope(c) { return c.mem.some(function (id) { return inScope(M[id].d); }); }
+  function membersInScope() { return MEMBERS.filter(function (m) { return inScope(m.d) && (!m.left || CONVS.some(function (c) { return c.owner === m.id; })); }); }
+  function effective(list) { return list.filter(function (m) { return !m.notopen && !m.left; }); }
+
+  // ---------- 對外對話計算 ----------
+  function idleDays(c) { return diffDays(D.t, parseT(c.last)); }
+  function sigs(c) { var s = []; if (c.lastFrom === 'ext' && c.wait >= TH.reply) s.push('unans'); if (idleDays(c) >= TH.idle) s.push('idle'); return s; }
+  function hasRisk(c) { return sigs(c).length > 0; }
+  function status(c) { return hasRisk(c) ? c.st : 'none'; }
+  function needFollow(c) { return status(c) === 'pending'; } // 假設 C1
+  function ownerGone(c) { return !c.owner || M[c.owner].left; }
+  function pMsgs(c) { var l = parseT(c.last); if (day0(l) < pStart()) return 0; return Math.max(1, Math.round(c.m30 * f())); }
+  function isHot(c) { return pMsgs(c) / pDays() >= TH.hot; }
+  function within180(c) { return day0(parseT(c.last)) >= dataStart(); }
+  function extList() { return CONVS.filter(extInScope); }
+  function ownerName(c) { return c.owner ? M[c.owner].n : c.deletedOwner; }
+  function typeLabel(c) { return c.type === '1:1' ? '一對一' : '群組 · ' + c.size + ' 人'; }
+  function sigChips(c) {
+    return sigs(c).map(function (k) {
+      return k === 'unans' ? '<span class="badge danger">未回覆客戶</span>' : '<span class="badge warning">' + idleDays(c) + ' 天沒動</span>';
+    }).join(' ');
+  }
+  function lastLog(c) { var l = c.log[0]; return l ? esc(l.who) + ' · ' + esc(l.t) : ''; }
+
+  // ---------- 成員計算 ----------
+  function daysBefore(s) { return diffDays(pEnd(), parseT(s)); }
+  function mv(m, k) {
+    if (m.notopen) return null;
+    var v = m[k];
+    if (k === 'lg' || k === 'sp') return Math.min(pDays(), Math.round(v * f()));
+    if (k === 'im' || k === 'om') return Math.round(v * f());
+    if (k === 'cv' || k === 'ct') return Math.round(v * Math.sqrt(f()));
+    if (k === 'nc') return hasPrev() ? Math.round(v * Math.sqrt(f())) : null;
+    return v;
+  }
+  function useStatus(m) { // 假設 F1
+    if (m.notopen) return 'notopen';
+    if (m.left) return 'left';
+    if (!m.ll) return 'never';
+    if (daysBefore(m.ll) > TH.unused) return 'unused';
+    if (mv(m, 'lg') >= 1 && (!m.ls || daysBefore(m.ls) >= TH.silent)) return 'silent';
+    return 'active';
+  }
+  var USE = { active: ['活躍', 'success'], silent: ['沉默', 'warning'], unused: ['未使用', 'danger'], never: ['從未登入', 'neutral'], notopen: ['未開通', 'neutral'], left: ['已離職', 'neutral'] };
+  function owned(m) { return extList().filter(function (c) { return c.owner === m.id; }); }
+  function followN(m) { return owned(m).filter(needFollow).length; }
+
+  // ---------- 共用:頁首 ----------
+  var PAGES = {
+    '10.1': ['總覽', '一頁看資料範圍內 LINE WORKS 的使用程度，以及對外聯繫的量與待處理數。'],
+    '10.2': ['對話洞察', '以對話為單位，查看本期對內、對外對話的活躍程度。'],
+    '10.3': ['成員互動洞察', '查看資料範圍內每位成員的對內使用與對外互動情形。'],
+    '10.4': ['對外訊號洞察', '看「現在」需要處理的對外對話，並更新處理狀態與負責人。'],
+    '10.5': ['設定', '查看資料狀態，調整判斷規則與 Bot 提醒。設定內容全公司共用。']
+  };
+  function protoBar() {
+    var ro = Object.keys(ROLES).map(function (k) { return '<option value="' + k + '"' + (S.role === k ? ' selected' : '') + '>' + ROLES[k].n + '｜' + ROLES[k].t + '</option>'; }).join('');
+    var ds = [['ok', '正常'], ['importing', '首次開通・資料補回中'], ['failed', '排程更新失敗'], ['manualfail', '下次手動更新會失敗']].map(function (o) {
+      return '<option value="' + o[0] + '"' + ((D.state === o[0] || (o[0] === 'manualfail' && D.failNext)) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+    var n = Object.keys(ASM).length;
+    return '<div class="ca-proto"><b>原型切換</b>' +
+      '<span>登入角色 <select onchange="CA.setRole(this.value)">' + ro + '</select></span>' +
+      '<span>資料狀態 <select onchange="CA.setDataState(this.value)">' + ds + '</select></span>' +
+      '<button class="btn sm" onclick="CA.listAsm()">本模組假設（' + n + '）</button>' +
+      '<span style="margin-left:auto;">模擬現在 ' + fmt(NOW) + '</span></div>';
+  }
+  function viewSel() {
+    var r = role(), rd = roleDepts();
+    if (!r.admin && rd.length <= 1) return rd.length ? '<span class="ca-note" style="background:var(--hover);color:var(--text-secondary);">資料範圍：' + esc(rd[0]) + '</span>' : '';
+    var opts = '<option value="all"' + (S.view === 'all' ? ' selected' : '') + '>' + (r.admin ? '全公司' : '全部（' + rd.length + ' 個部門）') + '</option>';
+    rd.forEach(function (d) { opts += '<option value="' + esc(d) + '"' + (S.view === d ? ' selected' : '') + '>' + (isChild(d) ? '　└ ' : '') + esc(d) + '</option>'; });
+    return '<select class="input" title="檢視（含子部門）" onchange="CA.setView(this.value)">' + opts + '</select>';
+  }
+  function periodSel() {
+    var o = [['7', '最近 7 天'], ['30', '最近 30 天'], ['90', '最近 90 天'], ['180', '近 180 天'], ['custom', '自訂']].map(function (p) {
+      return '<option value="' + p[0] + '"' + (S.period === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('');
+    var h = '<select class="input" onchange="CA.setPeriod(this.value)">' + o + '</select>';
+    if (S.period === 'custom') {
+      h += '<input type="date" class="input" style="width:140px" min="' + iso(dataStart()) + '" max="' + iso(endDay()) + '" value="' + iso(S.cFrom) + '" onchange="CA.setCustom(\'from\',this.value)">' +
+        '<span class="text-muted">–</span><input type="date" class="input" style="width:140px" min="' + iso(dataStart()) + '" max="' + iso(endDay()) + '" value="' + iso(S.cTo) + '" onchange="CA.setCustom(\'to\',this.value)">';
+    }
+    return h + '<span class="ca-sub" style="margin:0 2px;">' + rangeLabel() + asm('E2') + '</span>';
+  }
+  function updBox() {
+    var lbl = D.updating ? '更新中…' : '手動更新';
+    var dis = D.updating || D.cooldown || D.state === 'importing';
+    return '<div class="ca-upd"><span class="t">資料更新至 ' + fmt(D.t) + (D.manual ? '（手動・' + esc(D.by) + '）' : '') + '</span>' +
+      '<button class="btn sm"' + (dis ? ' disabled style="opacity:.55;cursor:not-allowed"' : '') + ' title="' + (D.cooldown ? '15 分鐘內已有人更新，請稍後再試' : '補抓 03:00 到現在的新對話') + '" onclick="CA.manualUpdate()">' + lbl + '</button>' + (D.cooldown ? asm('G1') : '') + '</div>';
+  }
+  function header(pg) {
+    var p = PAGES[pg], tools = '', none = !roleDepts().length;
+    if (none) pg = 'none'; // 沒有可查看部門:頁首不放期間/更新
+    if (pg !== '10.5' && !none) tools += viewSel();
+    if (pg === '10.1' || pg === '10.2' || pg === '10.3') tools += periodSel();
+    if (pg === '10.4') tools += '<span class="ca-note">依最新資料判斷，不受分析期間影響</span>';
+    if (pg !== '10.5' && !none) tools += updBox();
+    var h = protoBar() + '<div class="page-head"><div><h1 class="page-title">' + p[0] + '</h1><p class="page-desc">' + p[1] + '</p></div><div class="ca-head-tools">' + tools + '</div></div>';
+    if (D.state === 'failed' && pg !== '10.5') h += '<div class="ca-alert danger">⚠ 資料更新異常，目前資料更新至 ' + fmt(D.t) + (role().set ? '<a onclick="CA.go(\'10.5\')">前往設定查看</a>' : '') + '</div>';
+    return h;
+  }
+  function blocker(pg) {
+    if (!roleDepts().length) return '<div class="card ca-state"><div class="ttl">你目前沒有可查看的部門</div>你擁有「對話互動分析」權限，但在組織圖中沒有所屬部門。請聯絡總管理員將你加入部門。</div>';
+    if (D.state === 'importing' && pg !== '10.5') return '<div class="card ca-state"><div class="ttl">正在匯入過去 180 天的資料（62%），完成後即可查看</div>首次開通需要補回近 180 天的對話與登入紀錄，預計還需要約 40 分鐘。<div class="ca-progress"><div style="width:62%"></div></div></div>';
+    return '';
+  }
+  function emptyRow(cols, clearFn) { return '<tr><td colspan="' + cols + '"><div class="empty">沒有符合條件的對話<div style="margin-top:10px;"><button class="btn sm" onclick="' + clearFn + '">清除篩選</button></div></div></td></tr>'; }
+  function pager(n) { return '<div class="pagination"><span>共 ' + n + ' 筆・每頁 20 筆</span><div class="page-nums"><button class="page-num active">1</button></div></div>'; }
+  function deptBtn(path) {
+    var sel = fobj(path).depts;
+    var lbl = sel.length ? sel[0] + (sel.length > 1 ? ' +' + (sel.length - 1) : '') : '全部';
+    return '<button class="btn ca-fbtn" onclick="CA.deptPop(event,\'' + path + '\')">部門：' + esc(lbl) + ' ▾</button>';
+  }
+  function fobj(path) { return path === 'ciin' ? S.ci.in : path === 'ciout' ? S.ci.out : path === 'mi' ? S.mi : S.sg; }
+
+  // ---------- 圖表 ----------
+  function series(key, n, base) {
+    var a = [], end = pEnd();
+    for (var i = n - 1; i >= 0; i--) {
+      var d = addDays(end, -i), wd = d.getDay(), h = hash(key + iso(d));
+      var v = base * (wd === 0 || wd === 6 ? 0.25 : 1) * (0.75 + (h % 50) / 100);
+      a.push({ d: d, v: Math.round(v) });
+    }
+    return a;
+  }
+  function bucket(arr) { // 超過 31 天改每週一根
+    if (arr.length <= 31) return arr.map(function (x) { return { lbl: md(x.d), v: x.v, v2: x.v2 }; });
+    var out = [];
+    for (var i = 0; i < arr.length; i += 7) {
+      var sl = arr.slice(i, i + 7), s = 0, s2 = 0;
+      sl.forEach(function (x) { s += x.v; s2 += (x.v2 || 0); });
+      out.push({ lbl: md(sl[0].d) + ' 週', v: s, v2: s2 });
+    }
+    return out;
+  }
+  function chart(arr, unit, stacked) {
+    var b = bucket(arr), max = 1;
+    b.forEach(function (x) { max = Math.max(max, x.v + (stacked ? x.v2 : 0)); });
+    var cols = b.map(function (x) {
+      var t = x.lbl + '：' + (stacked ? '我方 ' + x.v + '、對方 ' + x.v2 + ' ' + unit : x.v + ' ' + unit);
+      return '<div class="col" title="' + t + '"><div class="seg a" style="height:' + (x.v / max * 100) + '%"></div>' + (stacked ? '<div class="seg b" style="height:' + (x.v2 / max * 100) + '%"></div>' : '') + '</div>';
+    }).join('');
+    return '<div class="ca-chart">' + cols + '</div><div class="ca-axis"><span>' + b[0].lbl + '</span><span>' + (arr.length > 31 ? '每週合計' : '每日') + '</span><span>' + b[b.length - 1].lbl + '</span></div>';
+  }
+
+  // ====================================================================
+  // 10.1 總覽
+  // ====================================================================
+  function renderOverview() {
+    var h = '<div class="tabs">' + tab('ovTab', 'in', '對內') + tab('ovTab', 'out', '對外') + '</div>';
+    return h + (S.ovTab === 'in' ? ovIn() : ovOut());
+  }
+  function tab(key, val, label, cnt) {
+    var cur = key.split('.').reduce(function (o, k) { return o[k]; }, S);
+    return '<button class="tab' + (cur === val ? ' active' : '') + '" onclick="CA.set(\'' + key + '\',\'' + val + '\')">' + label + (cnt != null ? ' <span class="text-muted">' + cnt + '</span>' : '') + '</button>';
+  }
+  function ovIn() {
+    var mem = membersInScope(), eff = effective(mem);
+    var ever = eff.filter(function (m) { return m.ll; }).length;
+    var st = {}; eff.forEach(function (m) { var s = useStatus(m); st[s] = (st[s] || 0) + 1; });
+    var act = (st.active || 0) + (st.silent || 0), notopen = mem.filter(function (m) { return m.notopen; }).length;
+    var ints = INTERNAL.filter(intInScope);
+    var imsg = 0; ints.forEach(function (c) { imsg += pMsgsI(c); });
+    var h = '<div class="ca-kpis">' +
+      kpi('帳號啟用率', pct(ever, eff.length) + '<small>%</small>', '已登入過 ' + ever + ' / 有效帳號 ' + eff.length + (notopen ? '<div class="ca-sub">另有未開通 ' + notopen + ' 人，不計入' + asm('F2') + '</div>' : '')) +
+      kpi('活躍成員' + asm('F1'), act + '<small>/ ' + eff.length + '</small>', '使用率 ' + pct(act, eff.length) + '%（含沉默 ' + (st.silent || 0) + ' 人）<br>' + delta(act, 'act')) +
+      kpi('未使用成員', (st.unused || 0) + '<small>人</small>', '另有從未登入 ' + (st.never || 0) + ' 人<br><span class="ca-link">查看名單 →</span>', "CA.go('10.3',{mi:{tab:'in',use:'unused'}})") +
+      kpi('對內訊息量', num(imsg) + '<small>則</small>', delta(imsg, 'imsg')) + '</div>';
+    // 趨勢
+    var base = S.ovTrend === 'active' ? act * 0.68 : imsg / pDays();
+    var tr = series('tr' + S.ovTrend + S.view, pDays(), Math.max(1, base));
+    if (S.ovTrend === 'active') tr.forEach(function (x) { x.v = Math.min(act, x.v); });
+    h += '<div class="card ca-card"><div class="card-head"><div class="title">每日使用趨勢</div><div class="btn-group">' +
+      '<button class="btn sm' + (S.ovTrend === 'active' ? ' primary' : '') + '" onclick="CA.set(\'ovTrend\',\'active\')">活躍成員數</button>' +
+      '<button class="btn sm' + (S.ovTrend === 'msg' ? ' primary' : '') + '" onclick="CA.set(\'ovTrend\',\'msg\')">對內訊息量</button></div></div><div class="card-body">' +
+      chart(tr, S.ovTrend === 'active' ? '人' : '則') + '</div></div>';
+    // 類型分布 + 部門
+    var types = ['一對一', '群組', '部門群組'].map(function (t) {
+      var l = ints.filter(function (c) { return c.type === t; }), m = 0; l.forEach(function (c) { m += pMsgsI(c); });
+      return { t: t, n: l.length, m: m };
+    });
+    var typeHtml = '<table class="data-table"><thead><tr><th>類型</th><th class="ca-num">對話數</th><th class="ca-num">訊息數</th><th>占對內訊息</th></tr></thead><tbody>' +
+      types.map(function (x) { return '<tr><td>' + x.t + '</td><td class="ca-num">' + x.n + '</td><td class="ca-num">' + num(x.m) + '</td><td>' + ratio(pct(x.m, imsg)) + '</td></tr>'; }).join('') + '</tbody></table>';
+    var depts = scope().depts.map(function (d) {
+      var e = effective(mem.filter(function (m) { return m.d === d; }));
+      if (!e.length) return null;
+      var a = e.filter(function (m) { var s = useStatus(m); return s === 'active' || s === 'silent'; }).length;
+      var u = e.filter(function (m) { var s = useStatus(m); return s === 'unused' || s === 'never'; }).length;
+      var msg = 0; e.forEach(function (m) { msg += mv(m, 'im'); });
+      return { d: d, e: e.length, a: a, r: pct(a, e.length), u: u, per: Math.round(msg / e.length) };
+    }).filter(Boolean).sort(function (a, b) { return a.r - b.r; });
+    if (scope().un) { // 未指派部門:只有總管理員「全公司」看得到,讓部門加總＝有效帳號
+      var ue = eff.filter(function (m) { return m.d == null; });
+      if (ue.length) { var ua = ue.filter(function (m) { var s = useStatus(m); return s === 'active' || s === 'silent'; }).length, um = 0; ue.forEach(function (m) { um += mv(m, 'im'); });
+        depts.push({ d: null, e: ue.length, a: ua, r: pct(ua, ue.length), u: ue.length - ua, per: Math.round(um / ue.length) }); }
+    }
+    var deptHtml = '<table class="data-table"><thead><tr><th>部門</th><th class="ca-num">有效帳號</th><th class="ca-num">活躍</th><th>使用率</th><th class="ca-num">未使用</th><th class="ca-num">人均訊息</th></tr></thead><tbody>' +
+      depts.map(function (x) { return (x.d == null ? '<tr><td><span class="ca-warn-txt" style="font-weight:500">未指派部門</span></td>' : '<tr class="ca-tr-click" onclick="CA.go(\'10.3\',{mi:{tab:\'in\',depts:[\'' + x.d + '\']}})"><td><span class="ca-link" style="font-size:13px;">' + esc(x.d) + '</span></td>') + '<td class="ca-num">' + x.e + '</td><td class="ca-num">' + x.a + '</td><td>' + ratio(x.r, x.r < 60 ? 'danger' : x.r < 80 ? 'warn' : '') + '</td><td class="ca-num">' + x.u + '</td><td class="ca-num">' + x.per + '</td></tr>'; }).join('') + '</tbody></table>';
+    h += '<div class="ca-grid2"><div class="card"><div class="card-head"><div class="title">對話類型分布</div></div><div class="card-body" style="padding:0">' + typeHtml + '</div></div>' +
+      '<div class="card"><div class="card-head"><div class="title">各部門使用率</div><span class="text-muted" style="font-size:12px;">使用率低→高・多部門成員以主要部門計 🟡X1</span></div><div class="card-body" style="padding:0">' + deptHtml + '</div></div></div>';
+    // 沉默成員 / 群組
+    var sm = eff.filter(function (m) { return useStatus(m) === 'silent'; }).sort(function (a, b) { return (a.ls ? parseT(a.ls) : 0) - (b.ls ? parseT(b.ls) : 0); }).slice(0, 5);
+    var sg = ints.filter(function (c) { return c.type !== '一對一' && daysBefore(c.last) >= TH.sgroup; }).sort(function (a, b) { return parseT(a.last) - parseT(b.last); }).slice(0, 5);
+    h += '<div class="ca-grid2"><div class="card"><div class="card-head"><div class="title">沉默成員 <span class="text-muted" style="font-weight:400;font-size:12px;">有登入、但 ' + TH.silent + ' 天以上沒發話</span></div><button class="ca-link" onclick="CA.go(\'10.3\',{mi:{tab:\'in\',use:\'silent\'}})">看全部 →</button></div><div class="card-body" style="padding:0">' +
+      (sm.length ? '<table class="data-table"><thead><tr><th>姓名</th><th>部門</th><th>最後發話時間</th><th class="ca-num">本期登入天數</th></tr></thead><tbody>' + sm.map(function (m) {
+        return '<tr class="ca-tr-click" onclick="CA.go(\'10.2\',{ci:{tab:\'in\',part:\'' + m.id + '\'}})"><td><span class="ca-link" style="font-size:13px;">' + m.n + '</span></td><td>' + esc(m.d || '未指派部門') + '</td><td>' + (m.ls ? m.ls : '—') + '</td><td class="ca-num">' + mv(m, 'lg') + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty">目前沒有沉默成員</div>') + '</div></div>' +
+      '<div class="card"><div class="card-head"><div class="title">沉默群組 <span class="text-muted" style="font-weight:400;font-size:12px;">' + TH.sgroup + ' 天以上沒人發話</span></div><button class="ca-link" onclick="CA.go(\'10.2\',{ci:{tab:\'in\',st:\'silent\'}})">看全部 →</button></div><div class="card-body" style="padding:0">' +
+      (sg.length ? '<table class="data-table"><thead><tr><th>名稱</th><th>類型</th><th class="ca-num">成員數</th><th>最後互動時間</th></tr></thead><tbody>' + sg.map(function (c) {
+        return '<tr class="ca-tr-click" onclick="CA.openDrawer(\'' + c.id + '\')"><td>' + esc(c.n) + '</td><td>' + c.type + '</td><td class="ca-num">' + c.size + '</td><td>' + c.last + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty">目前沒有沉默的群組</div>') + '</div></div></div>';
+    return h;
+  }
+  function pMsgsI(c) { var l = parseT(c.last); if (day0(l) < pStart()) return 0; return Math.round(c.m30 * f()); }
+  function kpi(l, v, s, click) {
+    return '<div class="ca-kpi' + (click ? ' click' : '') + '"' + (click ? ' onclick="' + click + '"' : '') + '><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + (s || '') + '</div></div>';
+  }
+  function ovOut() {
+    var ex = extList(), pend = ex.filter(needFollow).length;
+    var act = ex.filter(function (c) { return pMsgs(c) > 0; });
+    var one = act.filter(function (c) { return c.type === '1:1'; }).length;
+    var by = { 'LINE 用戶': 0, '其他公司 LINE WORKS': 0, '混合': 0 }, tot = 0, our = 0;
+    act.forEach(function (c) { var m = pMsgs(c); by[c.ext] += m; tot += m; our += Math.round(m * c.our); });
+    var hot = act.filter(isHot).length;
+    var h = '<div class="ca-sec-title">目前狀況 <span class="sub">不受分析期間影響，依資料更新時間 ' + fmt(D.t) + ' 判斷</span></div>' +
+      '<div class="card ca-card"><div class="ca-pending"><div class="big' + (pend ? '' : ' zero') + '">' + pend + '</div><div class="txt"><b>個對外對話待處理</b><br>命中「未回覆客戶」或「很久沒動」，且還沒有人回覆或標記。</div>' +
+      '<div class="act"><button class="btn primary" onclick="CA.go(\'10.4\',{sg:{st:\'pending\'}})">前往對外訊號洞察 →</button></div></div></div>' +
+      '<div class="ca-sec-title">期間統計 <span class="sub">' + rangeLabel() + '</span></div>' +
+      '<div class="ca-kpis c3">' +
+      kpi('對外對話', act.length + '<small>個</small>', '一對一 ' + one + ' · 群組 ' + (act.length - one) + '<br>' + delta(act.length, 'oc')) +
+      kpi('對外訊息量', num(tot) + '<small>則</small>', 'LINE 用戶 ' + num(by['LINE 用戶']) + ' 則・其他公司 LINE WORKS ' + num(by['其他公司 LINE WORKS']) + ' 則・混合 ' + num(by['混合']) + ' 則<br>' + delta(tot, 'om')) +
+      kpi('熱絡對話', hot + '<small>個</small>', '日均 ' + TH.hot + ' 則以上<br><span class="ca-link">查看 →</span>', "CA.go('10.2',{ci:{tab:'out',tag:'hot'}})") + '</div>';
+    var tr = series('ext' + S.view, pDays(), Math.max(2, tot / pDays()));
+    tr.forEach(function (x) { var a = Math.round(x.v * 0.52); x.v2 = x.v - a; x.v = a; });
+    h += '<div class="card ca-card"><div class="card-head"><div class="title">每日對外訊息量</div><div class="ca-legend"><span><i style="background:var(--primary)"></i>我方</span><span><i style="background:#9cc7ff"></i>對方</span></div></div><div class="card-body">' + chart(tr, '則', true) + '</div></div>';
+    return h;
+  }
+
+  // ====================================================================
+  // 10.2 對話洞察
+  // ====================================================================
+  function renderConvs() {
+    var h = '<div class="tabs">' + tab('ci.tab', 'in', '對內對話') + tab('ci.tab', 'out', '對外對話') + '</div>';
+    return h + (S.ci.tab === 'in' ? ciIn() : ciOut());
+  }
+  function sel(path, key, opts, prefix) {
+    var o = fobj(path);
+    return '<select class="input" onchange="CA.setF(\'' + path + '\',\'' + key + '\',this.value)">' + opts.map(function (p) {
+      return '<option value="' + p[0] + '"' + (o[key] === p[0] ? ' selected' : '') + '>' + (prefix || '') + p[1] + '</option>'; }).join('') + '</select>';
+  }
+  function search(path, ph) { return '<input class="input search-input" placeholder="' + ph + '" value="' + esc(fobj(path).q) + '" oninput="CA.setQ(\'' + path + '\',this.value)">'; }
+  function chipF(path, key, label) { var v = fobj(path)[key]; return v ? '<span class="chip">' + label + '：' + esc(M[v].n) + ' <span class="x" onclick="CA.setF(\'' + path + '\',\'' + key + '\',null)">×</span></span>' : ''; }
+  function sortTime(a, b, dir) { return (parseT(a.last) - parseT(b.last)) * dir; }
+  function ciIn() {
+    var F = S.ci.in, q = F.q.trim();
+    var base = INTERNAL.filter(intInScope).filter(function (c) {
+      if (q && c.n.indexOf(q) < 0 && !c.mem.some(function (id) { return M[id].n.indexOf(q) >= 0; })) return false;
+      if (F.depts.length && !c.mem.some(function (id) { return inScope(M[id].d) && deptMatch(M[id].d, F.depts); })) return false;
+      if (F.st === 'silent' && !(c.type !== '一對一' && daysBefore(c.last) >= TH.sgroup)) return false;
+      if (F.part && c.mem.indexOf(F.part) < 0) return false;
+      return true;
+    });
+    var cnt = { all: base.length }; ['一對一', '群組', '部門群組'].forEach(function (t) { cnt[t] = base.filter(function (c) { return c.type === t; }).length; });
+    var list = base.filter(function (c) { return F.type === 'all' || c.type === F.type; });
+    list.sort(function (a, b) { return F.sort === 'new' ? sortTime(a, b, -1) : F.sort === 'old' ? sortTime(a, b, 1) : F.sort === 'name' ? a.n.localeCompare(b.n, 'zh-Hant') : pMsgsI(b) - pMsgsI(a); });
+    var h = '<div class="ca-filters">' + search('ciin', '搜尋對話名稱、參與者姓名') + deptBtn('ciin') +
+      sel('ciin', 'st', [['all', '全部'], ['silent', '沉默']], '狀態：') + chipF('ciin', 'part', '參與者') +
+      '<span class="right"></span>' + sel('ciin', 'sort', [['msg', '訊息量'], ['new', '最後互動時間（新→舊）'], ['old', '最後互動時間（舊→新）'], ['name', '名稱']], '排序：') + '</div>';
+    h += '<div class="ca-subtabs">' + [['all', '全部'], ['一對一', '一對一'], ['群組', '群組'], ['部門群組', '部門群組']].map(function (t) {
+      return '<button class="ca-subtab' + (F.type === t[0] ? ' active' : '') + '" onclick="CA.setF(\'ciin\',\'type\',\'' + t[0] + '\')">' + t[1] + '<span class="n">' + cnt[t[0]] + '</span></button>'; }).join('') + '</div>';
+    h += '<div class="card"><div class="ca-tablewrap"><table class="data-table"><thead><tr><th>對話名稱</th><th>類型</th><th class="ca-num">參與人數</th><th class="ca-num">本期訊息</th><th>最後互動時間</th><th>狀態</th></tr></thead><tbody>' +
+      (list.length ? list.map(function (c) {
+        var silent = c.type !== '一對一' && daysBefore(c.last) >= TH.sgroup;
+        return '<tr class="ca-tr-click" onclick="CA.openDrawer(\'' + c.id + '\')"><td><b>' + esc(c.n) + '</b></td><td>' + c.type + '</td><td class="ca-num">' + c.size + '</td><td class="ca-num">' + num(pMsgsI(c)) + '</td><td>' + c.last + '</td><td>' + (silent ? '<span class="badge neutral">沉默</span>' : '') + '</td></tr>'; }).join('') : emptyRow(6, "CA.clearF('ciin')")) +
+      '</tbody></table></div>' + pager(list.length) + '</div>';
+    return h;
+  }
+  function ciOut() {
+    var F = S.ci.out, q = F.q.trim();
+    var base = extList().filter(function (c) {
+      if (q && c.n.indexOf(q) < 0 && (ownerName(c) || '').indexOf(q) < 0 && !c.inter.some(function (id) { return M[id].n.indexOf(q) >= 0; }) && !c.exts.some(function (e) { return e[0].indexOf(q) >= 0; })) return false;
+      if (F.ext !== 'all' && c.ext !== F.ext) return false;
+      if (F.tag === 'hot' && !isHot(c)) return false;
+      if (F.depts.length && !deptMatch(convDept(c), F.depts)) return false;
+      if (F.owner && c.owner !== F.owner) return false;
+      return pMsgs(c) > 0 || F.q;
+    });
+    var cnt = { all: base.length, '1:1': base.filter(function (c) { return c.type === '1:1'; }).length }; cnt.group = cnt.all - cnt['1:1'];
+    var list = base.filter(function (c) { return F.type === 'all' || c.type === F.type; });
+    list.sort(function (a, b) { return F.sort === 'new' ? sortTime(a, b, -1) : F.sort === 'old' ? sortTime(a, b, 1) : F.sort === 'name' ? a.n.localeCompare(b.n, 'zh-Hant') : pMsgs(b) - pMsgs(a); });
+    var h = '<div class="ca-filters">' + search('ciout', '搜尋對話名稱、同仁、外部參與者') +
+      sel('ciout', 'ext', [['all', '全部'], ['LINE 用戶', 'LINE 用戶'], ['其他公司 LINE WORKS', '其他公司 LINE WORKS'], ['混合', '混合']], '外部帳號：') +
+      sel('ciout', 'tag', [['all', '全部'], ['hot', '熱絡']], '標籤：') + deptBtn('ciout') + chipF('ciout', 'owner', '負責人') +
+      '<span class="right"></span>' + sel('ciout', 'sort', [['msg', '訊息量'], ['new', '最後互動時間（新→舊）'], ['old', '最後互動時間（舊→新）'], ['name', '名稱']], '排序：') +
+      '<button class="btn" onclick="CA.csv(\'對外對話_' + ymd(pStart()) + '-' + ymd(pEnd()) + '.csv\',' + list.length + ')">匯出 CSV</button></div>';
+    h += '<div class="ca-subtabs">' + [['all', '全部'], ['1:1', '一對一'], ['group', '群組']].map(function (t) {
+      return '<button class="ca-subtab' + (F.type === t[0] ? ' active' : '') + '" onclick="CA.setF(\'ciout\',\'type\',\'' + t[0] + '\')">' + t[1] + '<span class="n">' + cnt[t[0]] + '</span></button>'; }).join('') + '</div>';
+    h += '<div class="card"><div class="ca-tablewrap"><table class="data-table"><thead><tr><th>對話</th><th>外部帳號類型</th><th>負責人 <span class="text-muted" style="font-weight:400">（此頁唯讀）</span></th><th class="ca-num">本期訊息</th><th>最後互動時間</th><th>標籤</th></tr></thead><tbody>' +
+      (list.length ? list.map(function (c) {
+        var m = pMsgs(c), o = Math.round(m * c.our);
+        return '<tr class="ca-tr-click" onclick="CA.openDrawer(\'' + c.id + '\')"><td><b>' + esc(c.n) + '</b><div class="ca-sub">' + typeLabel(c) + '</div></td><td>' + c.ext + '</td><td>' + ownerCell(c) + '</td>' +
+          '<td class="ca-num">' + num(m) + '<div class="ca-sub">我方 ' + o + '／對方 ' + (m - o) + '</div></td><td>' + c.last + '</td><td>' + (isHot(c) ? '<span class="badge info">熱絡</span>' : '') + '</td></tr>'; }).join('') : emptyRow(6, "CA.clearF('ciout')")) +
+      '</tbody></table></div>' + pager(list.length) + '</div>';
+    return h;
+  }
+  function ownerCell(c) {
+    if (!c.owner) return '<span class="ca-warn-txt">帳號已刪除</span>' + asm('B4') + '<div class="ca-sub">原負責人 ' + esc(c.deletedOwner) + '・' + esc(c.ownerDept) + '</div>';
+    var m = M[c.owner];
+    return esc(m.n) + (c.manual ? ' <span class="badge neutral">手動</span>' : '') + (m.left ? ' <span class="badge warning">已離職</span>' : '') + '<div class="ca-sub">' + esc(m.d || '未指派部門') + '</div>';
+  }
+
+  // ====================================================================
+  // 10.3 成員互動洞察
+  // ====================================================================
+  function renderMembers() {
+    var F = S.mi, q = F.q.trim();
+    var list = membersInScope().filter(function (m) {
+      if (q && m.n.indexOf(q) < 0 && m.a.indexOf(q) < 0) return false;
+      if (F.depts.length && !(m.d && deptMatch(m.d, F.depts))) return false;
+      if (F.tab === 'in' && F.use !== 'all' && useStatus(m) !== F.use) return false;
+      return true;
+    });
+    var h = '<div class="ca-disclaimer">ⓘ 顯示互動量與涵蓋範圍，不代表業績或績效。</div>' +
+      '<div class="tabs">' + tab('mi.tab', 'in', '對內') + tab('mi.tab', 'out', '對外') + '</div>' +
+      '<div class="ca-filters">' + search('mi', '搜尋姓名、帳號') + deptBtn('mi') +
+      (F.tab === 'in' ? sel('mi', 'use', [['all', '全部'], ['active', '活躍'], ['silent', '沉默'], ['unused', '未使用'], ['never', '從未登入']], '使用狀態：') + asm('F1') : '') +
+      '<span class="right"></span><button class="btn" onclick="CA.csv(\'成員互動洞察_' + (F.tab === 'in' ? '對內' : '對外') + '_' + ymd(pStart()) + '-' + ymd(pEnd()) + '.csv\',' + list.length + ')">匯出 CSV</button></div>';
+    return h + (F.tab === 'in' ? miIn(list) : miOut(list));
+  }
+  function th(k, label, cur, num_) { return '<th class="sort' + (num_ ? ' ca-num' : '') + '" onclick="CA.sortM(\'' + k + '\')">' + label + (cur.k === k ? '<span class="arr">' + (cur.d > 0 ? '▲' : '▼') + '</span>' : '') + '</th>'; }
+  function memCell(m) {
+    return '<b>' + esc(m.n) + '</b>' + (m.left ? ' <span class="badge warning">已離職</span>' : '') + (m.notopen ? ' <span class="badge neutral">未開通</span>' : '') + '<div class="ca-sub">' + esc(m.a) + '・' + (m.d ? esc(m.d) : '<span class="ca-warn-txt" style="font-weight:500">未指派部門</span>') + '</div>';
+  }
+  function cmp(a, b, d) { if (a == null && b == null) return 0; if (a == null) return 1; if (b == null) return -1; return (a < b ? -1 : a > b ? 1 : 0) * d; }
+  function miIn(list) {
+    var s = S.mi.sIn, ORD = { never: 0, unused: 1, silent: 2, active: 3, left: 4, notopen: 5 };
+    var key = function (m) {
+      switch (s.k) { case 'n': return m.n; case 'st': return ORD[useStatus(m)]; case 'll': return m.ll ? parseT(m.ll).getTime() : null; case 'ls': return m.ls ? parseT(m.ls).getTime() : null; default: return mv(m, s.k); }
+    };
+    list.sort(function (a, b) { return cmp(key(a), key(b), s.d) || a.n.localeCompare(b.n, 'zh-Hant'); });
+    var h = '<div class="card"><div class="ca-tablewrap"><table class="data-table"><thead><tr>' + th('n', '成員', s) + th('st', '使用狀態', s) + th('lg', '使用天數', s, 1) + th('sp', '發話天數', s, 1) + th('ll', '最後登入', s) + th('ls', '最後發話', s) + th('im', '對內訊息', s, 1) + th('cv', '參與對話', s, 1) + '<th></th></tr></thead><tbody>';
+    h += list.length ? list.map(function (m) {
+      var u = USE[useStatus(m)], no = m.notopen;
+      return '<tr><td>' + memCell(m) + '</td><td>' + (m.left || m.notopen ? '<span class="text-muted">—</span>' : '<span class="badge ' + u[1] + '">' + u[0] + '</span>') + '</td><td class="ca-num">' + num(mv(m, 'lg')) + '</td><td class="ca-num">' + num(mv(m, 'sp')) + '</td>' +
+        '<td>' + (m.ll || '—') + '</td><td>' + (m.ls || '—') + '</td><td class="ca-num">' + num(mv(m, 'im')) + '</td><td class="ca-num">' + num(mv(m, 'cv')) + '</td>' +
+        '<td style="white-space:nowrap">' + (no ? '' : '<button class="ca-link" onclick="CA.go(\'10.2\',{ci:{tab:\'in\',part:\'' + m.id + '\'}})">對內對話</button>') + '</td></tr>';
+    }).join('') : '<tr><td colspan="9"><div class="empty">沒有符合條件的成員<div style="margin-top:10px;"><button class="btn sm" onclick="CA.clearF(\'mi\')">清除篩選</button></div></div></td></tr>';
+    return h + '</tbody></table></div>' + pager(list.length) + '</div>';
+  }
+  function miOut(list) {
+    var s = S.mi.sOut;
+    var key = function (m) {
+      switch (s.k) { case 'n': return m.n; case 'own': return owned(m).length; case 'follow': return followN(m); case 'avg': return m.notopen ? null : m.avg; case 'over': return m.notopen ? null : m.over; default: return mv(m, s.k); }
+    };
+    list.sort(function (a, b) { return cmp(key(a), key(b), s.d) || (s.k === 'follow' ? owned(b).length - owned(a).length : 0) || a.n.localeCompare(b.n, 'zh-Hant'); });
+    var h = '<div class="card"><div class="ca-tablewrap"><table class="data-table"><thead><tr>' + th('n', '成員', s) + th('lg', '使用天數', s, 1) + th('sp', '發話天數', s, 1) + th('om', '對外訊息', s, 1) + th('ct', '接觸聯絡人', s, 1) + th('nc', '新聯絡人', s, 1) +
+      th('own', '負責對話', s, 1) + th('follow', '需要跟進', s, 1) + th('avg', '平均回覆', s, 1) + th('over', '超時比例', s, 1) + '<th></th></tr></thead><tbody>';
+    h += list.length ? list.map(function (m) {
+      var fn = followN(m), no = m.notopen;
+      return '<tr><td>' + memCell(m) + '</td><td class="ca-num">' + num(mv(m, 'lg')) + '</td><td class="ca-num">' + num(mv(m, 'sp')) + '</td><td class="ca-num">' + num(mv(m, 'om')) + '</td><td class="ca-num">' + num(mv(m, 'ct')) + '</td>' +
+        '<td class="ca-num">' + (no ? '—' : mv(m, 'nc') == null ? '—' : num(mv(m, 'nc'))) + '</td><td class="ca-num">' + (no ? '—' : owned(m).length) + '</td>' +
+        '<td class="ca-num">' + (no ? '—' : fn ? '<span class="ca-warn-txt">' + fn + '</span>' : '0') + '</td>' +
+        '<td class="ca-num">' + (no ? '—' : m.avg == null ? '0' : m.avg + ' 小時') + '</td><td class="ca-num">' + (no ? '—' : m.over == null ? '0%' : m.over + '%') + '</td>' +
+        '<td style="white-space:nowrap">' + (no ? '' : '<button class="ca-link" onclick="CA.go(\'10.2\',{ci:{tab:\'out\',owner:\'' + m.id + '\'}})">對外對話</button>' +
+          (fn ? '<br><button class="ca-link" style="color:var(--danger)" onclick="CA.go(\'10.4\',{sg:{owner:\'' + m.id + '\',st:\'pending\'}})">待處理</button>' : '')) + '</td></tr>';
+    }).join('') : '<tr><td colspan="11"><div class="empty">沒有符合條件的成員</div></td></tr>';
+    return h + '</tbody></table></div>' + pager(list.length) + '<div class="ca-sub" style="padding:0 16px 14px;">需要跟進為「目前」數字，不受分析期間影響' + asm('C1') + '・平均回覆／超時比例只算營業時間 🟡X2' + asm('F4') + (hasPrev() ? '' : '・新聯絡人' + asm('E1')) + '</div></div>';
+  }
+
+  // ====================================================================
+  // 10.4 對外訊號洞察
+  // ====================================================================
+  function canEditStatus(c) { return role().edit && (!S.bot.on || ownerGone(c)); } // 假設 C4
+  function renderSignals() {
+    var all = extList(), F = S.sg, q = F.q.trim();
+    var listed = all.filter(hasRisk); // 假設 C3:無訊號(含新訊息後的不需處理)不列
+    var pend = listed.filter(needFollow), skip = listed.filter(function (c) { return c.st === 'skip'; });
+    var noOwner = pend.filter(function (c) { return !c.owner; }).length;
+    var total = all.filter(within180).length;
+    var risk = pend.length, rr = pct(risk, total);
+    var un = all.filter(function (c) { return needFollow(c) && sigs(c).indexOf('unans') >= 0; }).length;
+    var id = all.filter(function (c) { return needFollow(c) && sigs(c).indexOf('idle') >= 0; }).length;
+    var who = S.bot.on ? 'Bot 通知已開啟：由<b>負責人</b>在 LINE WORKS 回報，主管在清單只能查看' : 'Bot 通知關閉：由<b>主管</b>在清單直接更新處理狀態';
+    var h = '<div class="card ca-card"><div class="ca-pending"><div class="big' + (pend.length ? '' : ' zero') + '">' + pend.length + '</div>' +
+      '<div class="txt"><b>個對話待處理</b>　不需處理 ' + skip.length + (noOwner ? '・<span class="ca-warn-txt">無負責人 ' + noOwner + '</span>' + asm('C5') : '') + '<br>' + who + '</div>' +
+      '<div class="act">' + (noOwner ? '<button class="btn" onclick="CA.onlyNoOwner()">只看無負責人</button>' : '') + '<button class="btn primary" onclick="CA.setF(\'sg\',\'st\',\'pending\')">只看待處理</button></div></div></div>';
+    h += '<div class="ca-kpis c3">' +
+      kpi('需要跟進' + asm('C1'), risk + '<small>/ ' + total + '</small>', '分母＝近 180 天有訊息的對外對話' + asm('F3')) +
+      kpi('風險率', rr + '<small>%</small>', '健康度 ' + Math.round((100 - rr) * 10) / 10 + '%') +
+      '<div class="ca-kpi"><div class="l">訊號分布（待處理）</div><table class="ca-mini-tbl" style="margin-top:4px"><tr><td style="border:none;padding:4px 0;width:84px">未回覆客戶</td><td style="border:none;padding:4px 0">' + ratio(pct(un, risk || 1)) +'</td><td style="border:none;padding:4px 0" class="ca-num">' + un + '</td></tr>' +
+      '<tr><td style="border:none;padding:4px 0">很久沒動</td><td style="border:none;padding:4px 0">' + ratio(pct(id, risk || 1), 'warn') + '</td><td style="border:none;padding:4px 0" class="ca-num">' + id + '</td></tr></table></div></div>';
+    // 清單
+    var list = listed.filter(function (c) {
+      if (q && c.n.indexOf(q) < 0 && !((ownerName(c) || '').indexOf(q) >= 0) && !c.inter.some(function (x) { return M[x].n.indexOf(q) >= 0; }) && !c.exts.some(function (e) { return e[0].indexOf(q) >= 0; })) return false;
+      if (F.st !== 'all' && c.st !== F.st) return false;
+      if (F.sig !== 'all' && sigs(c).indexOf(F.sig) < 0) return false;
+      if (F.ext !== 'all' && c.ext !== F.ext) return false;
+      if (F.depts.length && !deptMatch(convDept(c), F.depts)) return false;
+      if (F.owner && c.owner !== F.owner) return false;
+      if (F.noOwner && c.owner) return false;
+      return true;
+    });
+    var dir = F.sort === 'old' ? 1 : -1;
+    list.sort(function (a, b) { return (a.st === b.st ? 0 : a.st === 'pending' ? -1 : 1) || sortTime(a, b, dir); });
+    h += '<div class="ca-filters">' + search('sg', '搜尋對話名稱、同仁、外部參與者') +
+      sel('sg', 'st', [['all', '全部'], ['pending', '待處理'], ['skip', '不需處理']], '處理狀態：') +
+      sel('sg', 'sig', [['all', '全部'], ['unans', '未回覆客戶'], ['idle', '很久沒動']], '訊號：') +
+      sel('sg', 'ext', [['all', '全部'], ['LINE 用戶', 'LINE 用戶'], ['其他公司 LINE WORKS', '其他公司 LINE WORKS'], ['混合', '混合']], '外部帳號：') +
+      deptBtn('sg') + chipF('sg', 'owner', '負責人') + (F.noOwner ? '<span class="chip">無負責人 <span class="x" onclick="CA.setF(\'sg\',\'noOwner\',false)">×</span></span>' : '') +
+      '<span class="right"></span>' + sel('sg', 'sort', [['old', '最後互動時間（舊→新）'], ['new', '最後互動時間（新→舊）']], '排序：') +
+      '<button class="btn" onclick="CA.csv(\'對外訊號_' + ymd(D.t) + '.csv\',' + list.length + ')">匯出 CSV</button></div>';
+    h += '<div class="card"><div class="ca-tablewrap"><table class="data-table"><thead><tr><th>對話</th><th>訊號</th><th>最後互動時間</th><th style="min-width:200px">處理狀態</th><th style="min-width:170px">負責人</th></tr></thead><tbody>' +
+      (list.length ? list.map(sgRow).join('') : emptyRow(5, "CA.clearF('sg')")) + '</tbody></table></div>' + pager(list.length) + '</div>';
+    return h;
+  }
+  function sgRow(c) {
+    var st = c.st === 'pending' ? '<span class="badge danger dot">待處理</span>' : '<span class="badge neutral dot">不需處理</span>';
+    var act = '';
+    if (c.st === 'pending' && canEditStatus(c)) act = ' <button class="btn sm" onclick="event.stopPropagation();CA.askSkip(\'' + c.id + '\')">不需處理</button>' + (S.bot.on ? asm('C4') : '');
+    else if (c.st === 'pending' && S.bot.on && role().edit) act = ' <span class="text-muted" style="font-size:12px">（負責人回報中）</span>';
+    var stCell = st + act + '<div class="ca-sub">' + lastLog(c) + '</div>';
+    var ownerHtml;
+    if (role().edit && c.owner !== undefined) {
+      var cands = c.inter.filter(function (id) { return !M[id].left; });
+      var dis = c.type === '1:1' || !cands.length;
+      var o = (c.owner ? '' : '<option value="" selected>帳號已刪除</option>') + (c.owner && M[c.owner].left ? '<option value="' + c.owner + '" selected>' + M[c.owner].n + '（已離職）</option>' : '') +
+        cands.map(function (id) { return '<option value="' + id + '"' + (c.owner === id ? ' selected' : '') + '>' + M[id].n + '</option>'; }).join('');
+      ownerHtml = '<select class="ca-owner-sel"' + (dis ? ' disabled title="一對一只有一位同仁，無法更換負責人"' : '') + ' onclick="event.stopPropagation()" onchange="CA.askOwner(\'' + c.id + '\',this.value,this)">' + o + '</select>' +
+        (c.manual ? ' <span class="badge neutral">手動</span>' : '') + (c.type === '1:1' ? asm('D2') : '') +
+        '<div class="ca-sub">' + (c.owner ? esc(M[c.owner].d || '未指派部門') + (M[c.owner].left ? '・<span class="ca-warn-txt">已離職，請改派</span>' : '') : '<span class="ca-warn-txt">帳號已刪除・Bot 不推播</span>' + asm('B4')) + (c.fallback ? asm('D1') : '') + '</div>';
+    } else ownerHtml = ownerCell(c);
+    return '<tr class="ca-tr-click" onclick="CA.openDrawer(\'' + c.id + '\')"><td><b>' + esc(c.n) + '</b><div class="ca-sub">' + typeLabel(c) + '・' + c.ext + '</div></td><td><div class="ca-chips">' + sigChips(c) + '</div></td><td>' + c.last + '</td><td>' + stCell + '</td><td>' + ownerHtml + '</td></tr>';
+  }
+
+  // ====================================================================
+  // 10.5 設定
+  // ====================================================================
+  function renderSettings() {
+    if (!role().set) return '<div class="card ca-state"><div class="ttl">沒有設定權限</div>你的角色沒有「對話互動分析 › 設定」權限。' + asm('B3') + '</div>';
+    var st = D.state === 'importing' ? '<span class="badge info dot">補回中 62%</span>' : D.state === 'failed' ? '<span class="badge danger dot">異常</span>' : '<span class="badge success dot">正常</span>';
+    var h = '<div class="card ca-card"><div class="card-head"><div class="title">資料來源</div><span class="text-muted" style="font-size:12px">唯讀</span></div><div class="card-body"><div class="ca-kv">' +
+      '<div class="k">狀態</div><div>' + st + (D.state === 'failed' ? '　<span class="text-muted" style="font-size:12px">10/19 03:00 排程未完成：Audit API 回應逾時，系統將於下次排程自動重試</span>' : '') + '</div>' +
+      '<div class="k">資料起點</div><div>' + fmtD(dataStart()) + '（最多近 180 天）</div>' +
+      '<div class="k">資料更新時間</div><div>' + fmt(D.t) + (D.manual ? '（手動・' + esc(D.by) + '）' : '（排程）') + '</div>' +
+      '<div class="k">排程更新時間</div><div>每日 03:00・下次排程 ' + fmtD(addDays(day0(NOW), 1)) + ' 03:00</div>' +
+      '<div class="k">資料來源</div><div>LINE WORKS Audit API（訊息稽核、登入稽核）＋ Directory API</div></div></div></div>';
+    var rows = [
+      ['unused', '未使用成員：超過幾天沒登入', '對內：判斷人有沒有打開 LINE WORKS', 1, 90, '天'],
+      ['silent', '沉默成員：有登入，但超過幾天沒發話', '對內：判斷人有開但不講話', 1, 90, '天'],
+      ['sgroup', '沉默群組：超過幾天沒人發話', '對內：判斷群組還有沒有在用，只看群組與部門群組', 1, 180, '天'],
+      ['idle', '很久沒動：超過幾天沒有任何互動', '對外：日曆天，從最後一則訊息算到判斷基準時間', 1, 90, '天'],
+      ['hot', '熱絡：平均每天幾則以上', '對外：分析期間的日均訊息數', 1, 999, '則／天'],
+      ['reply', '回覆超時：客戶發訊後幾個營業小時沒回', '對外：用於「未回覆客戶」與成員互動洞察的「超時比例」', 1, 72, '營業小時']
+    ];
+    h += '<div class="card ca-card"><div class="card-head"><div class="title">判斷規則</div><div class="btn-group"><button class="btn sm" onclick="CA.resetTH()">恢復預設</button><button class="btn sm primary" onclick="CA.saveTH()">儲存</button></div></div><div class="card-body" style="padding-top:0;padding-bottom:0">' +
+      rows.map(function (r) {
+        return '<div class="ca-set-row"><div><div class="t">' + r[1] + '</div><div class="d">' + r[2] + '</div></div><div class="rg">範圍 ' + r[3] + '–' + r[4] + '・預設 ' + TH_DEF[r[0]] + '</div>' +
+          '<div><div class="row-flex" style="gap:6px"><input class="input' + (S.thErr[r[0]] ? ' error' : '') + '" style="width:72px" type="number" id="ca-th-' + r[0] + '" value="' + TH[r[0]] + '" min="' + r[3] + '" max="' + r[4] + '"><span class="text-muted" style="font-size:12px;white-space:nowrap">' + r[5] + '</span></div>' + (S.thErr[r[0]] ? '<div class="err">' + S.thErr[r[0]] + '</div>' : '') + '</div></div>';
+      }).join('') +
+      '<div class="ca-set-row"><div><div class="t">營業日</div><div class="d">對外：計算回覆時間</div></div><div class="rg">週一至週日，可複選</div><div class="ca-days">' +
+      ['日', '一', '二', '三', '四', '五', '六'].map(function (w, i) { var on = TH.days.indexOf(i) >= 0; return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-wd="' + i + '"' + (on ? ' checked' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)">' + w + '</label>'; }).join('') + '</div></div>' +
+      '<div class="ca-set-row"><div><div class="t">營業時段</div><div class="d">對外：計算回覆時間</div></div><div class="rg">開始、結束時間</div><div><div class="row-flex" style="gap:6px"><input class="input" type="time" id="ca-th-start" value="' + TH.start + '" style="width:110px"><span>–</span><input class="input' + (S.thErr.time ? ' error' : '') + '" type="time" id="ca-th-end" value="' + TH.end + '" style="width:110px"></div>' + (S.thErr.time ? '<div class="err">' + S.thErr.time + '</div>' : '') + '</div></div>' +
+      '</div><div class="ca-sub" style="padding:0 20px 14px">三個對內門檻各自獨立：「未使用」看登入、「沉默成員」看發話、「沉默群組」看群組有沒有人講話。儲存後立即生效，全公司共用。</div></div>';
+    // Bot
+    var b = S.bot;
+    var mine = CONVS.filter(function (c) { return c.owner === b.prev && needFollow(c); });
+    h += '<div class="card ca-card"><div class="card-head"><div class="title">Bot 通知負責人</div><label class="switch"><input type="checkbox"' + (b.on ? ' checked' : '') + ' onchange="CA.toggleBot(this.checked)"><span class="slider"></span></label></div><div class="card-body">' +
+      '<div class="ca-kv" style="margin-bottom:16px"><div class="k">啟用</div><div>' + (b.on ? '開啟：每個營業日通知負責人，負責人在 LINE WORKS 回報；主管在清單只能查看' : '關閉：不發任何通知，由主管在對外訊號洞察更新處理狀態') + '</div>' +
+      '<div class="k">每日通知時間</div><div><input class="input" type="time" value="' + b.time + '" style="width:110px"' + (b.on ? '' : ' disabled') + '> <span class="text-muted" style="font-size:12px">每個營業日一次；非營業日、沒有待處理時不推播</span></div>' +
+      '<div class="k">推播 Bot</div><div><select class="input" style="width:200px"' + (b.on ? '' : ' disabled') + '><option>業務小幫手</option><option>客服通知 Bot</option></select></div>' +
+      '<div class="k">傳送測試訊息</div><div><button class="btn sm"' + (b.on ? '' : ' disabled') + ' onclick="CA.toast(\'已推送範例訊息給 ' + role().n + '\')">推一則範例給我</button></div></div>' +
+      '<div class="ca-sec-title">通知預覽 <span class="sub">預覽負責人</span> <select class="input" style="height:28px;font-size:12px" onchange="CA.set(\'bot.prev\',this.value)">' +
+      ['m1', 'm3', 'm5', 'm7', 'm8'].map(function (id) { return '<option value="' + id + '"' + (b.prev === id ? ' selected' : '') + '>' + M[id].n + '</option>'; }).join('') + '</select></div>' +
+      '<div class="ca-botprev">' + (mine.length ? '<div class="ca-botmsg"><b>你有 ' + mine.length + ' 個客戶對話需要跟進</b>' + asm('F5') + '<div class="ca-sub">直接回覆客戶即可，訊號會在下次資料更新時自動消除。</div></div><div class="ca-botcards">' +
+        mine.slice(0, 10).map(function (c) { return '<div class="ca-botcard"><div class="nm">' + esc(c.n) + '</div>' + sigChips(c) + '<div class="ca-sub" style="margin-top:6px">最後互動 ' + c.last + '</div><button class="btn">不需處理</button></div>'; }).join('') + '</div>' +
+        (mine.length > 10 ? '<div class="ca-sub">超過 10 張時最後附「查看我負責的全部對話」🟡</div>' : '') : '<div class="text-muted" style="font-size:13px">這位負責人目前沒有待處理對話，當天不推播。</div>') + '</div>' +
+      '<div class="ca-sub" style="margin-top:8px">負責人按「不需處理」會再確認一次，送出後 SaaS 立即更新、Bot 回覆「已回報」。負責人已離職或帳號已刪除時不通知。</div></div></div>';
+    return h;
+  }
+
+  // ====================================================================
+  // 抽屜(6.3 對話詳情)
+  // ====================================================================
+  function findConv(id) { return CONVS.filter(function (c) { return c.id === id; })[0] || INTERNAL.filter(function (c) { return c.id === id; })[0]; }
+  function drawerHtml() {
+    var c = findConv(S.drawer); if (!c) return '';
+    var ext = !!c.exts, title;
+    if (ext && S.renaming && role().edit) title = '<input class="input ca-rename" id="ca-rename" value="' + esc(c.n) + '" onkeydown="CA.renameKey(event)" placeholder="' + esc(c.sys) + '">';
+    else title = '<h3 class="drawer-title" style="display:flex;align-items:center;gap:8px">' + esc(c.n) + (ext && role().edit ? '<button class="ca-link" onclick="CA.startRename()">改名</button>' : '') + '</h3>';
+    var meta = ext ? typeLabel(c) + '・' + c.ext + '・負責人 ' + (c.owner ? M[c.owner].n : '帳號已刪除') + '・最後互動 ' + c.last : c.type + '・' + c.size + ' 人・最後互動 ' + c.last;
+    var tags = ext ? sigChips(c) + (isHot(c) ? ' <span class="badge info">熱絡</span>' : '') : (c.type !== '一對一' && daysBefore(c.last) >= TH.sgroup ? '<span class="badge neutral">沉默</span>' : '');
+    var stx = ext ? (status(c) === 'pending' ? '<span class="badge danger dot">待處理</span>' : status(c) === 'skip' ? '<span class="badge neutral dot">不需處理</span>' : '<span class="badge success dot">無訊號</span>') : '';
+    var h = '<div class="drawer-head" style="align-items:flex-start"><div style="flex:1;min-width:0">' + title + '<div class="ca-dr-meta">' + meta + '</div>' +
+      '<div class="row-flex" style="gap:6px;margin-top:8px;flex-wrap:wrap">' + tags + (stx ? ' ' + stx + asm('C8') + (status(c) !== 'none' ? ' <button class="ca-link" onclick="CA.closeDrawer();CA.go(\'10.4\',{sg:{q:\'' + esc(c.n) + '\'}})">前往對外訊號洞察處理 →</button>' : '') : '') + '</div></div>' +
+      '<button class="icon-btn" onclick="CA.closeDrawer()" aria-label="關閉"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div class="drawer-body">';
+    // 參與者
+    var parts = [];
+    if (ext) {
+      c.exts.forEach(function (e, i) { parts.push([e[0], e[1], Math.round(pMsgs(c) * (1 - c.our) / c.exts.length), c.last]); });
+      c.inter.forEach(function (id) { parts.push([M[id].n + (M[id].left ? '（已離職）' : ''), '同仁', M[id].left ? 0 : Math.round(pMsgs(c) * c.our / c.inter.length), M[id].left ? M[id].ls : c.last]); });
+      if (!c.owner) parts.push([c.deletedOwner + '（帳號已刪除）', '同仁', 0, '—']);
+    } else c.mem.forEach(function (id) { parts.push([M[id].n, M[id].d || '未指派部門', Math.round(pMsgsI(c) / c.mem.length * (0.6 + (hash(id + c.id) % 80) / 100)), M[id].ls && parseT(M[id].ls) <= parseT(c.last) ? M[id].ls : c.last]); });
+    h += '<div class="ca-dr-sec"><h4>參與者 <span class="text-muted" style="font-weight:400">' + parts.length + ' 人</span></h4><table class="ca-mini-tbl"><thead><tr><th>名稱</th><th>' + (ext ? '帳號類型' : '部門') + '</th><th class="ca-num">本期訊息</th><th>最後出現</th></tr></thead><tbody>' +
+      parts.map(function (p) { return '<tr><td>' + esc(p[0]) + '</td><td>' + esc(p[1]) + '</td><td class="ca-num">' + p[2] + '</td><td>' + (p[3] || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    // 每日則數
+    var days = [], ld = day0(parseT(c.last)), k = 0;
+    while (days.length < 10 && k < 60) { var d = addDays(ld, -k); var hv = hash(c.id + iso(d)); if (k === 0 || hv % 3 !== 0) days.unshift({ d: d, v: 2 + hv % 9 }); k++; }
+    var mx = 1; days.forEach(function (x) { mx = Math.max(mx, x.v); });
+    h += '<div class="ca-dr-sec"><h4>每日則數 <span class="text-muted" style="font-weight:400">最近 10 個有互動的日子</span>' + (ext ? '<span class="ca-legend" style="margin-left:auto"><span><i style="background:var(--primary)"></i>我方</span><span><i style="background:#9cc7ff"></i>對方</span></span>' : '') + '</h4>' +
+      '<div class="ca-chart" style="height:100px">' + days.map(function (x) { var a = ext ? Math.round(x.v * c.our) : x.v, b2 = ext ? x.v - a : 0;
+        return '<div class="col" title="' + md(x.d) + '：' + (ext ? '我方 ' + a + '、對方 ' + b2 : x.v) + ' 則"><div class="seg a" style="height:' + (a / mx * 100) + '%"></div>' + (ext ? '<div class="seg b" style="height:' + (b2 / mx * 100) + '%"></div>' : '') + '</div>'; }).join('') + '</div>' +
+      '<div class="ca-axis"><span>' + md(days[0].d) + '</span><span>' + md(days[days.length - 1].d) + '</span></div></div>';
+    if (ext) h += '<div class="ca-dr-sec"><h4>處理紀錄</h4>' + (c.log.length ? '<div class="ca-log">' + c.log.map(function (l) { return '<div class="it' + (l.sys ? ' sys' : '') + '"><div>' + esc(l.a) + '</div><div class="w">' + esc(l.t) + '・' + esc(l.who) + '</div></div>'; }).join('') + '</div>' : '<div class="text-muted" style="font-size:13px">沒有處理紀錄</div>') + '</div>';
+    h += '<details class="ca-dr-sec"><summary style="cursor:pointer;font-size:13px;font-weight:600">進階資訊</summary><div class="ca-kv" style="margin-top:10px"><div class="k">頻道 ID</div><div>' + (hash(c.id) * 7919 % 1e9) + '</div><div class="k">首次事件時間</div><div>2026/04/2' + (hash(c.id) % 9) + ' 10:0' + (hash(c.id) % 9) + '</div><div class="k">最後事件時間</div><div>' + c.last + '</div>' + (ext ? '<div class="k">負責人來源</div><div>' + esc(c.manual ? '手動指定' : c.how) + (c.fallback ? asm('D1') : '') + '</div>' : '') + '</div></details>';
+    return h + '</div>';
+  }
+
+  // ====================================================================
+  // 互動
+  // ====================================================================
+  function render(pg) {
+    pg = pg || S.page; S.page = pg;
+    var root = document.getElementById('ca-root-' + pg); if (!root) return;
+    var nav5 = document.querySelector('.nav-item[data-page="10.5"]'); if (nav5) nav5.style.display = role().set ? '' : 'none';
+    var b = blocker(pg), body = '';
+    if (!b) body = pg === '10.1' ? renderOverview() : pg === '10.2' ? renderConvs() : pg === '10.3' ? renderMembers() : pg === '10.4' ? renderSignals() : renderSettings();
+    root.innerHTML = header(pg) + (b || body);
+    if (S.drawer) document.getElementById('ca-drawer').innerHTML = drawerHtml();
+  }
+  function merge(t, s) { Object.keys(s).forEach(function (k) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) && t[k] && typeof t[k] === 'object') merge(t[k], s[k]); else t[k] = s[k]; }); }
+  function go(pg, preset) {
+    if (preset) {
+      if (preset.ci) { var tabk = preset.ci.tab || S.ci.tab; S.ci.tab = tabk; var fresh = tabk === 'in' ? { q: '', depts: [], st: 'all', part: null, sort: 'msg', type: 'all' } : { q: '', ext: 'all', tag: 'all', depts: [], owner: null, sort: 'msg', type: 'all' }; var p = {}; Object.keys(preset.ci).forEach(function (k) { if (k !== 'tab') p[k] = preset.ci[k]; }); merge(fresh, p); S.ci[tabk] = fresh; }
+      if (preset.mi) { S.mi.q = ''; S.mi.depts = []; S.mi.use = 'all'; merge(S.mi, preset.mi); }
+      if (preset.sg) { S.sg = { q: '', st: 'all', sig: 'all', ext: 'all', depts: [], owner: null, sort: 'old', noOwner: false }; merge(S.sg, preset.sg); }
+    }
+    if (typeof goPage === 'function') goPage(pg); else render(pg);
+  }
+  function set(key, val) { var ks = key.split('.'), o = S; for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; render(); }
+  function setF(path, key, val) { fobj(path)[key] = val; render(); }
+  var qT; function setQ(path, val) { fobj(path).q = val; clearTimeout(qT); qT = setTimeout(function () { render(); var el = document.getElementById('ca-root-' + S.page).querySelector('.search-input'); if (el) { el.focus(); el.setSelectionRange(val.length, val.length); } }, 250); }
+  function clearF(path) {
+    var o = fobj(path); o.q = ''; o.depts = [];
+    ['st', 'ext', 'tag', 'sig', 'use'].forEach(function (k) { if (k in o) o[k] = 'all'; });
+    ['part', 'owner'].forEach(function (k) { if (k in o) o[k] = null; });
+    if ('noOwner' in o) o.noOwner = false; render();
+  }
+  function setRole(r) { S.role = r; S.view = 'all'; [S.ci.in, S.ci.out, S.mi, S.sg].forEach(function (o) { o.depts = []; }); closeDrawer(); if (S.page === '10.5' && !role().set) { go('10.1'); return; } render(); }
+  function setView(v) { S.view = v; [S.ci.in, S.ci.out, S.mi, S.sg].forEach(function (o) { o.depts = []; }); render(); }
+  function setPeriod(p) {
+    if (p === 'custom') { S.cTo = endDay(); S.cFrom = addDays(endDay(), -13); }
+    S.period = p; render();
+  }
+  function setCustom(which, v) {
+    var p = v.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    if (d < dataStart()) d = dataStart(); if (d > endDay()) d = endDay();
+    if (which === 'from') S.cFrom = d; else S.cTo = d;
+    if (S.cFrom > S.cTo) { var t = S.cFrom; S.cFrom = S.cTo; S.cTo = t; }
+    render();
+  }
+  function setDataState(v) {
+    if (v === 'manualfail') { D.failNext = true; D.state = 'ok'; }
+    else { D.failNext = false; D.state = v; }
+    if (D.state === 'failed') { D.t = new Date(2026, 9, 18, 3, 0); D.manual = false; }
+    else if (!D.manual) D.t = new Date(SCHED_T);
+    render();
+  }
+  function manualUpdate() {
+    if (D.updating || D.cooldown) return;
+    D.updating = true; render();
+    setTimeout(function () {
+      D.updating = false;
+      if (D.failNext) { D.failNext = false; render(); toast('更新失敗，請稍後再試'); return; }
+      D.t = new Date(NOW); D.manual = true; D.by = role().n; D.cooldown = true; D.state = 'ok';
+      var c1 = CONVS[0];
+      if (c1.lastFrom === 'ext') {
+        c1.lastFrom = 'our'; c1.wait = 0; c1.last = '2026/10/19 09:58';
+        c1.log.unshift(L('2026/10/19 10:42', '系統（同仁已回覆，訊號消除）', '待處理 → 無訊號', 1));
+      }
+      render(); toast('資料已更新至 ' + fmt(D.t) + '，所有頁面數字已同步');
+    }, 1400);
+  }
+  // ---------- 抽屜 ----------
+  function openDrawer(id) { S.drawer = id; S.renaming = false; document.getElementById('ca-drawer').innerHTML = drawerHtml(); document.getElementById('ca-drawer').classList.add('open'); document.getElementById('ca-drawer-ov').classList.add('open'); }
+  function closeDrawer() { S.drawer = null; S.renaming = false; var d = document.getElementById('ca-drawer'); if (d) d.classList.remove('open'); var o = document.getElementById('ca-drawer-ov'); if (o) o.classList.remove('open'); }
+  function startRename() { S.renaming = true; document.getElementById('ca-drawer').innerHTML = drawerHtml(); var el = document.getElementById('ca-rename'); if (el) { el.focus(); el.select(); } }
+  function renameKey(e) {
+    var c = findConv(S.drawer);
+    if (e.key === 'Escape') { e.stopPropagation(); S.renaming = false; render(); return; }
+    if (e.key === 'Enter') {
+      var v = e.target.value.trim(); var old = c.n; c.n = v || c.sys; S.renaming = false;
+      if (c.n !== old) c.log.unshift(L(fmt(NOW), role().n + '（主管）', v ? '對話名稱改為「' + c.n + '」' : '對話名稱恢復為系統名稱'));
+      render(); toast(v ? '已更新對話名稱，下次資料更新不會被覆蓋' : '已恢復系統名稱');
+    }
+  }
+  // ---------- 處理狀態 / 負責人 ----------
+  function modal(title, body, okLabel, onOk, danger) {
+    document.getElementById('ca-modal-title').textContent = title;
+    document.getElementById('ca-modal-body').innerHTML = body;
+    document.getElementById('ca-modal-foot').innerHTML = '<button class="btn" onclick="CA.closeModal()">取消</button><button class="btn primary" id="ca-modal-ok"' + (danger ? ' style="background:var(--danger);border-color:var(--danger)"' : '') + '>' + okLabel + '</button>';
+    document.getElementById('ca-modal-ok').onclick = function () { closeModal(); onOk(); };
+    document.getElementById('ca-modal').classList.add('open');
+  }
+  function closeModal() { document.getElementById('ca-modal').classList.remove('open'); }
+  function askSkip(id) {
+    var c = findConv(id);
+    modal('標記為不需處理？', '<p style="margin:0 0 8px">「<b>' + esc(c.n) + '</b>」標記後<b>無法改回待處理</b>，也不會再出現在待處理數字中。</p><p class="text-sec" style="margin:0;font-size:13px">若之後客戶傳了新訊息又沒人回，系統會自動重新列為待處理。' + asm('C2') + '</p>', '確認標記', function () {
+      c.st = 'skip'; c.log.unshift(L(fmt(NOW), role().n + '（主管）', '標記為不需處理')); render(); toast('已標記為不需處理');
+    }, true);
+  }
+  function askOwner(id, val, el) {
+    var c = findConv(id), m = M[val];
+    var apply = function () { c.owner = val; c.manual = true; c.fallback = false; c.log.unshift(L(fmt(NOW), role().n + '（主管）', '負責人改為 ' + m.n)); render(); toast('負責人已改為 ' + m.n); };
+    var rd = roleDepts();
+    if (!role().admin && rd.indexOf(m.d) < 0) { render(); modal('改派到範圍外的同仁？', '改完後此對話將不在你的查看範圍內。', '確認改派', apply); }
+    else apply();
+  }
+  function onlyNoOwner() { S.sg.noOwner = true; S.sg.st = 'all'; render(); }
+  function sortM(k) { var s = S.mi.tab === 'in' ? S.mi.sIn : S.mi.sOut; if (s.k === k) s.d = -s.d; else { s.k = k; s.d = (k === 'n' || k === 'lg') ? 1 : -1; } render(); }
+  function csv(name, n) { toast('（模擬）已匯出 ' + name + '，共 ' + n + ' 筆・UTF-8 含 BOM'); }
+  function toggleBot(on) { S.bot.on = on; render(); toast(on ? 'Bot 通知已開啟：負責人在 LINE WORKS 回報，主管清單改為唯讀' : 'Bot 通知已關閉：由主管在對外訊號洞察更新狀態'); }
+  function saveTH() {
+    var err = {}, nv = {};
+    [['unused', 1, 90], ['silent', 1, 90], ['sgroup', 1, 180], ['idle', 1, 90], ['hot', 1, 999], ['reply', 1, 72]].forEach(function (r) {
+      var v = +document.getElementById('ca-th-' + r[0]).value;
+      if (!v || v < r[1] || v > r[2] || v % 1) err[r[0]] = '請輸入 ' + r[1] + '–' + r[2] + ' 的整數'; else nv[r[0]] = v;
+    });
+    var s = document.getElementById('ca-th-start').value, e = document.getElementById('ca-th-end').value;
+    if (!(e > s)) err.time = '結束時間必須晚於開始時間';
+    var days = []; document.getElementById('ca-root-10.5').querySelectorAll('.ca-days input').forEach(function (i) { if (i.checked) days.push(+i.dataset.wd); });
+    if (!days.length) err.time = (err.time ? err.time + '；' : '') + '至少選一個營業日';
+    S.thErr = err;
+    if (Object.keys(err).length) { render(); return; }
+    Object.keys(nv).forEach(function (k) { TH[k] = nv[k]; }); TH.start = s; TH.end = e; TH.days = days;
+    render(); toast('已儲存，判斷規則立即生效（全公司）');
+  }
+  function resetTH() { TH = JSON.parse(JSON.stringify(TH_DEF)); S.thErr = {}; render(); toast('已恢復預設值'); }
+  // ---------- 浮動層 ----------
+  function openPop(anchor, html) {
+    var p = document.getElementById('ca-pop'), r = anchor.getBoundingClientRect();
+    p.innerHTML = html; p.hidden = false;
+    var left = Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - p.offsetWidth - 12);
+    p.style.left = Math.max(8, left) + 'px'; p.style.top = (r.bottom + window.scrollY + 6) + 'px';
+  }
+  function closePop() { var p = document.getElementById('ca-pop'); if (p) p.hidden = true; }
+  function showAsm(e, k) {
+    e.stopPropagation(); var a = ASM[k];
+    openPop(e.currentTarget, '<div class="h">' + k + '　' + esc(a[1]) + '<span class="lv' + (a[0] === 2 ? ' lv2' : '') + '">' + (a[0] === 2 ? '🟡 待確認' : '🔴 暫定') + '</span></div><div class="text-sec">' + esc(a[2]) + '</div><div class="ca-sub" style="margin-top:6px">PRD 未定義，先採待釐清清單的建議，待 PM 拍板。</div>');
+  }
+  function listAsm() {
+    var h = '<div class="ca-asm-list">' + Object.keys(ASM).map(function (k) { var a = ASM[k]; return '<div class="it"><b>' + (a[0] === 2 ? '🟡' : '🔴') + ' ' + k + '　' + esc(a[1]) + '</b><div class="q">' + esc(a[2]) + '</div></div>'; }).join('') + '</div>';
+    document.getElementById('ca-modal-title').textContent = '本模組採用的假設';
+    document.getElementById('ca-modal-body').innerHTML = '<p class="text-sec" style="margin:0 0 6px;font-size:13px">PRD V2.0 未定義的規則，先採 spec/互動分析_PRD-V2_待釐清清單.md 的建議。🔴＝阻擋規則暫定、🟡＝細節暫定。</p>' + h;
+    document.getElementById('ca-modal-foot').innerHTML = '<button class="btn primary" onclick="CA.closeModal()">關閉</button>';
+    document.getElementById('ca-modal').classList.add('open');
+  }
+  function deptPop(e, path) { e.stopPropagation(); window._caPopPath = path; openPop(e.currentTarget, deptPopHtml(path)); }
+  function deptPopHtml(path) {
+    var sel = fobj(path).depts, ds = scope().depts;
+    return '<div class="h">部門（可多選，含子部門）</div>' + ds.map(function (d) { return '<label class="' + (isChild(d) ? 'child' : '') + '"><input type="checkbox"' + (sel.indexOf(d) >= 0 ? ' checked' : '') + ' onchange="CA.toggleDept(\'' + path + '\',\'' + d + '\')">' + esc(d) + '</label>'; }).join('') +
+      '<div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px"><button class="ca-link" onclick="CA.setF(\'' + path + '\',\'depts\',[]);CA.closePop()">清除</button></div>';
+  }
+  function toggleDept(path, d) { var a = fobj(path).depts, i = a.indexOf(d); if (i >= 0) a.splice(i, 1); else a.push(d); render(); document.getElementById('ca-pop').innerHTML = deptPopHtml(path); }
+  document.addEventListener('click', function (e) { var p = document.getElementById('ca-pop'); if (p && !p.hidden && !p.contains(e.target)) closePop(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.drawer && !S.renaming) closeDrawer(); });
+
+  return { render: render, go: go, set: set, setF: setF, setQ: setQ, clearF: clearF, setRole: setRole, setView: setView, setPeriod: setPeriod, setCustom: setCustom,
+    setDataState: setDataState, manualUpdate: manualUpdate, openDrawer: openDrawer, closeDrawer: closeDrawer, startRename: startRename, renameKey: renameKey,
+    askSkip: askSkip, askOwner: askOwner, onlyNoOwner: onlyNoOwner, sortM: sortM, csv: csv, toggleBot: toggleBot, saveTH: saveTH, resetTH: resetTH,
+    showAsm: showAsm, listAsm: listAsm, deptPop: deptPop, toggleDept: toggleDept, closePop: closePop, closeModal: closeModal, toast: toast };
+})();
+</script>
+<script>goPage('10.1');</script>
+</body>
+</html>
