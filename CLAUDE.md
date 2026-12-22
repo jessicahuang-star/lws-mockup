@@ -1,7 +1,7 @@
 # LWS SaaS Mockup 專案指示
 
 - 在這個資料夾工作時,一律先依照 `coolbe-lws-mockup` skill 的流程(`~/.claude/skills/coolbe-lws-mockup/SKILL.md`),裡面有完整的模組地圖(2.x 使用者 ~ 9.x 郵件)、定位/驗證/部署步驟與 Figma 同步慣例。
-- **絕不整檔讀取 `index.html`**:這是約 1.2MB、18,500+ 行的單頁應用,整檔 Read 會直接撐爆 context。一律先 `grep -n 'id="page-X.Y"'` 定位目標區段的起訖行號,再用 Read 的 offset/limit 只讀該區段。
+- **絕不整檔讀取 `index.html`**:這是約 1.8MB、27,400 行的單頁應用,整檔 Read 會直接撐爆 context。一律先 `grep -n 'id="page-X.Y"'` 定位目標區段的起訖行號,再用 Read 的 offset/limit 只讀該區段。
 - **部署**(使用者明確說「部署」「上線」才做):
   ```bash
   ./deploy.sh "<html檔完整路徑>"                      # 整支後台 mockup → index.html
